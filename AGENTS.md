@@ -30,8 +30,16 @@ Find the area you're touching and read that source of truth first.
 | Formal models (TLA+) of routing, spec gates, task lifecycle | [docs/formal/README.md](docs/formal/README.md) |
 | This repository's own specs and tasks | `~/.planar/projects/planar/` |
 | Git, commits, PRs | [project-standards/general/git.md](https://github.com/locusipse/project-standards/tree/main/general) and [Commits](#commits) below |
+| Raising a need, handing off work, or items addressed to this repository | [Planar's inbox](https://github.com/locusipse/products/tree/main/planar/inbox), per [the inbox pattern](https://github.com/locusipse/project-standards/blob/main/general/inbox.md) |
 
 Register every new top-level doc in this table or from a linked document.
+
+## Owning product and inbox
+
+Planar owns this repository ([product map](https://github.com/locusipse/products/blob/main/AGENTS.md#product-map)). To raise a need or hand
+off work, add a file to [Planar's inbox](https://github.com/locusipse/products/tree/main/planar/inbox) in the products repository.
+Before starting work, check that inbox for items addressed to this
+repository. How it works: [the inbox pattern](https://github.com/locusipse/project-standards/blob/main/general/inbox.md).
 
 ## Repository layout
 
