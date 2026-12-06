@@ -622,7 +622,7 @@ cost and what would have helped. It does not build the missing tool.
 
 The record of gaps is reviewed after the first release. Tooling is added only
 where that record shows it is needed. Centurion, a separate harness substrate
-([direction](https://github.com/locumipsum/centurion/blob/main/docs/direction.md)), is one candidate consumer of that record.
+([direction](https://github.com/locusipse/centurion/blob/main/docs/direction.md)), is one candidate consumer of that record.
 
 ## Packet preflight and complete evidence
 

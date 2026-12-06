@@ -42,7 +42,7 @@ patched over, so that any future tooling has to show it is needed first.
 Planar's output is a spec bundle: the specs and their acceptance checks. The
 bundle is the contract with Centurion, a separate harness substrate. Centurion's
 own skills author a loop from the bundle and run it
-([direction](https://github.com/locumipsum/centurion/blob/main/docs/direction.md#loop-authoring-skills-and-agent)). Whether Planar keeps its
+([direction](https://github.com/locusipse/centurion/blob/main/docs/direction.md#loop-authoring-skills-and-agent)). Whether Planar keeps its
 own local loop shapes for its own process is an open question.
 
 Discovery and operator change requests can be coordinated with
