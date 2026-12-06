@@ -14,6 +14,25 @@ read-only at [rdrsss/planar-archive](https://github.com/rdrsss/planar-archive).
 Use it as a reference for ideas and past decisions. Do not copy its engine,
 binaries, migrations or Lua compile step into this repository.
 
+## Context routing table
+
+Find the area you're touching and read that source of truth first.
+
+| If the work is about… | Read first |
+|---|---|
+| Planar's method: specs, tasks, gates, the loop, its gap log | [docs/methodology.md](docs/methodology.md) |
+| How the plugin is put together | [docs/architecture.md](docs/architecture.md) |
+| The task lifecycle, loop, escalation, amendments, packets | `plugins/planar/references/` ([lifecycle](plugins/planar/references/lifecycle.md), [loop](plugins/planar/references/loop.md), [escalation](plugins/planar/references/escalation.md), [amendments](plugins/planar/references/amendments.md), [packets](plugins/planar/references/packets.md)) |
+| What differs between Claude Code and Codex | [plugins/planar/references/hosts.md](plugins/planar/references/hosts.md) |
+| Skills, agents, manifests and the marketplace catalog | `plugins/planar/`, `plugins/conductor/`, [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json); style in [project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins) |
+| Evals: the harness, cases, measurements, gates | [docs/evals/README.md](docs/evals/README.md), then [evals/README.md](evals/README.md) |
+| Python in `evals/` | [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python) |
+| Formal models (TLA+) of routing, spec gates, task lifecycle | [docs/formal/README.md](docs/formal/README.md) |
+| This repository's own specs and tasks | `~/.planar/projects/planar/` |
+| Git, commits, PRs | [project-standards/general/git.md](https://github.com/locusipse/project-standards/tree/main/general) and [Commits](#commits) below |
+
+Register every new top-level doc in this table or from a linked document.
+
 ## Repository layout
 
 - `plugins/planar/` is the installable Planar plugin root. Keep its manifests,
