@@ -30,7 +30,7 @@ binaries, migrations or Lua compile step into this repository.
   compiled format, record the gap and the evidence for it instead of building
   one. Planar's job ends at the spec bundle (the specs and their
   acceptance checks), which is the contract with Centurion, a separate harness
-  substrate ([direction](https://github.com/locumipsum/centurion/blob/main/docs/direction.md#loop-authoring-skills-and-agent)).
+  substrate ([direction](https://github.com/locusipse/centurion/blob/main/docs/direction.md#loop-authoring-skills-and-agent)).
   Centurion's own skills author the loop from the bundle and run it. Do not add
   a runner or loop authoring here.
 - Markdown specs are the source of truth. Skills and agents should cite the
