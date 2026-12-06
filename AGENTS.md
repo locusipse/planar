@@ -42,6 +42,12 @@ binaries, migrations or Lua compile step into this repository.
 - Keep this repository free of machine-specific paths, credentials and
   personal details.
 
+## Standards
+
+Python follows [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python), and the plugins
+[project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins). Both guides were written from this
+repository; change the guide when a rule here changes.
+
 ## Documentation
 
 - Update affected documentation in the same change as behavior, interfaces,
@@ -81,5 +87,7 @@ outputs out of commits and preserve the engine-free design.
 ## Commits
 
 - Sign off every commit (`git commit -s`).
+- Bug fixes: commit a failing test first with a subject starting
+  `Red test:`, then the fix ([git rules](https://github.com/locusipse/project-standards/blob/main/general/git.md)).
 - Stage explicit paths. Do not use `git add -A` or `git add .`.
 - Do not add AI co-author trailers to commit messages.
