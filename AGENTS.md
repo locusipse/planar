@@ -20,15 +20,18 @@ Find the area you're touching and read that source of truth first.
 
 | If the work is about… | Read first |
 |---|---|
-| Planar's method: specs, tasks, gates, the loop, its gap log | [docs/methodology.md](docs/methodology.md) |
+| What Planar does (the spec's anchor): commands, the method, roles, hosts, status | [docs/spec.md](docs/spec.md) |
+| How work is done: specs, tasks, gates, the loop, stops, amendments, its gap log | [docs/methodology.md](docs/methodology.md) (linked from the spec) |
 | How the plugin is put together | [docs/architecture.md](docs/architecture.md) |
+| Why a build choice was made | [docs/adr/README.md](docs/adr/README.md) |
+| Why Planar exists, for whom, in what order | The owning product's PRD, `products/planar/prd.md` in the private products repository |
 | The task lifecycle, loop, escalation, amendments, packets | `plugins/planar/references/` ([lifecycle](plugins/planar/references/lifecycle.md), [loop](plugins/planar/references/loop.md), [escalation](plugins/planar/references/escalation.md), [amendments](plugins/planar/references/amendments.md), [packets](plugins/planar/references/packets.md)) |
 | What differs between Claude Code and Codex | [plugins/planar/references/hosts.md](plugins/planar/references/hosts.md) |
 | Skills, agents, manifests and the marketplace catalog | `plugins/planar/`, `plugins/conductor/`, [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json); style in [project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins) |
 | Evals: the harness, cases, measurements, gates | [docs/evals/README.md](docs/evals/README.md), then [evals/README.md](evals/README.md) |
 | Python in `evals/` | [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python) |
 | Formal models (TLA+) of routing, spec gates, task lifecycle | [docs/formal/README.md](docs/formal/README.md) |
-| This repository's own specs and tasks | `~/.planar/projects/planar/` |
+| Planar's working spec set, whose IDs the references cite | `~/.planar/projects/planar/`, outside the repository ([spec](docs/spec.md#where-the-working-specs-live)) |
 | Git, commits, PRs | [project-standards/general/git.md](https://github.com/locusipse/project-standards/tree/main/general) and [Commits](#commits) below |
 | Raising a need, handing off work, or items addressed to this repository | [Planar's inbox](https://github.com/locusipse/products/tree/main/planar/inbox), per [the inbox pattern](https://github.com/locusipse/project-standards/blob/main/general/inbox.md) |
 
@@ -55,11 +58,12 @@ repository. How it works: [the inbox pattern](https://github.com/locusipse/proje
 
 - Keep it engine-free. If a task seems to need an engine, a database or a
   compiled format, record the gap and the evidence for it instead of building
-  one. Planar's job ends at the spec bundle (the specs and their
-  acceptance checks), which is the contract with Centurion, a separate harness
-  substrate ([direction](https://github.com/locusipse/centurion/blob/main/docs/direction.md#loop-authoring-skills-and-agent)).
-  Centurion's own skills author the loop from the bundle and run it. Do not add
-  a runner or loop authoring here.
+  one ([ADR 0001](docs/adr/0001-no-engine-markdown-is-the-source-of-truth.md)).
+- Do not add a new runner or loop authoring here; the owning product's
+  non-goals (`products/planar/prd.md`, "Non-goals") say why. The existing
+  run skill and workflow script stay as they are.
+- Product content (why Planar exists, for whom, in what order, positioning)
+  does not go in this public repository; it lives in the products repository.
 - Markdown specs are the source of truth. Skills and agents should cite the
   spec sections they implement.
 - The plugin keeps each project's specs and task records under
@@ -77,6 +81,13 @@ repository; change the guide when a rule here changes.
 
 ## Documentation
 
+The rules are in [project-standards/general/documentation.md](https://github.com/locusipse/project-standards/blob/main/general/documentation.md).
+This repository adds:
+
+- [docs/spec.md](docs/spec.md), [docs/architecture.md](docs/architecture.md)
+  and [docs/methodology.md](docs/methodology.md) describe the system as it
+  is. A change to how Planar works updates them in the same change.
+- A build decision gets an ADR in [docs/adr/](docs/adr/README.md).
 - Update affected documentation in the same change as behavior, interfaces,
   commands, configuration, or test coverage. For eval changes, check
   [docs/evals/](docs/evals/README.md) when a case, launch path, verifier,

@@ -4,31 +4,12 @@ This document describes how Planar is put together. It is written for people
 and is kept in step with the system: when the system changes, this document
 changes with it.
 
-> **Status.** The plugin contains the skills, agents, profiles, references and
-> workflow described here. The Claude scenarios have passed in the checks of
-> the tasks that own them: the skill-mode loop under `minimal`; the planner,
-> mapper, worker ladder, two reviewers and the hand-back to the operator under
-> `basic`; autonomy with the decider; parallel rounds, including tasks held
-> back for overlapping files and a stray change that is recorded and removed;
-> workflow mode producing the same files as skill mode, under `minimal` and
-> `basic`; a workflow-mode run stopped after a step and continued in skill
-> mode; and the fall-back to skill mode when workflows are disabled. Bounded
-> Codex installation, explicit installed skill use and one tracked minimal
-> task loop are verified. A fresh Codex session resumed a task at its first
-> check after worker completion. A separate read-only session verified the
-> selected packet and completed check. Four bounded live cross-host handoff
-> rows are accepted, in both directions (deliberate stop and SIGKILL). T-046
-> closes Part B and Part C's four cross-host handoff rows (Claude to Codex and
-> Codex to Claude; deliberate stop and SIGKILL), with the TS-25.2
-> host-transition proof and the local TS-25.5 report. Open: full cross-vendor
-> TEST-S71 acceptance, deferred under TS-25.5; the Claude-to-Codex
-> reviewer-verdict cell, which belongs to T-057 and is not shown;
-> multi-session behavior, which is not claimed. The facts and limits are in
-> `evals/planar/README.md`, "Cross-host handoff". Still pending: automatic
-> Codex skill activation and complete plaintext role-prompt delivery, and an
-> acceptance run of the final checks over all tasks.
+> **Status.** What has been verified, on each host and across hosts, and
+> what is still pending, is in [spec.md, "Status"](spec.md#status).
 
-For how the pieces are used, see [methodology.md](methodology.md).
+What Planar does is in the [spec](spec.md), and how the pieces are used is in
+[methodology.md](methodology.md). Why each build choice was made is in the
+[ADRs](adr/README.md).
 
 The TLA+ models of three concurrent protocols and their TLC results are in [formal/README.md](formal/README.md); they are not a standing check.
 
@@ -54,34 +35,15 @@ Codex loop. The plugin has five kinds of parts:
 - **Markdown files** hold everything that must outlast a session: specs,
   the task list, and a record for each task.
 
-The skills are the commands the operator runs:
-
-- **`/planar:project`** starts a project, or reports the policy, profile and
-  next task of an existing one.
-- **`/planar:draft`** drafts or revises the specs, one at a time, and records
-  answers to open questions.
-- **`/planar:check`** runs the ID, citation and traceability check on the
-  spec set.
-- **`/planar:review`** has the spec set reviewed and takes the operator's
-  approval, including for amendments.
-- **`/planar:run`** executes an approved project's tasks in rounds and resumes
-  an interrupted run.
-- **`/planar:gap`** records a step that would have been safer, faster or
-  simpler with an engine, a database or a compiled format.
-- **`/planar:replicate`** copies a project's files into its repository when
-  replication is on; the run and review skills call it.
-- **`/planar:amend`** captures a discovery or change request and coordinates
-  its propagation through the existing routes.
-- **`/planar:introspect`** audits a span of session logs against the plugin's
-  contracts with process auditors and reports findings with proposed routes;
-  it changes nothing.
+The skills are the commands the operator runs; they are listed in
+[spec.md, "Commands"](spec.md#commands).
 
 There is no engine binary, no database and no compiled format. Planar ships
 no scripts, apart from three: one workflow script that makes the dispatches the
 orchestrator names and writes nothing, the digest helper of process
 introspection, which condenses and redacts session logs into project scratch,
 and the watchdog, which runs a long shell step under the limits of its declared
-kind and writes a heartbeat file to project scratch. Every step is done by a skill or an agent, and that choice is reviewed once
+kind and writes a heartbeat file to project scratch. Every step is done by a skill or an agent ([ADR 0002](adr/0002-three-scoped-scripts.md)), and that choice is reviewed once
 there is experience to judge it by. An agent may still write a throwaway
 script to get a step done.
 
@@ -123,8 +85,8 @@ relative to its own directory; subsequent bundled links resolve from the
 package root. Codex dispatch loads the complete bundled role instructions into
 a fresh context with bounded inputs and required restrictions. An isolated
 Codex 0.169.0 run verified explicit invocation of the installed skill and
-its bundled host and profile reference reads. The [installation results](../README.md#installation-and-status)
-record the exact supported scope. The plugin manifest,
+its bundled host and profile reference reads. The spec's [Status](spec.md#status)
+records the exact supported scope. The plugin manifest,
 skills, agents, profiles and references are scoped to that directory; future
 workflows and example settings belong there too. The manifest keeps the `planar` namespace. The two manifests,
 `plugins/planar/plugin.json` and `plugins/planar/.claude-plugin/plugin.json`,
@@ -302,21 +264,9 @@ clears no revision or stall limit and does not unblock a blocked task. The run
 skill keeps its re-read rule and stop pointer in its first 2048 bytes. Codex
 was seen to cut a long skill at about 8 KB in T-057, and codex-cli 0.172.0
 injected 36,000 bytes whole in T-067's measure, so the placement stays as a
-precaution. Live
-interrupted handoff is accepted for four bounded rows, one credited execution
-each. T-046 closes Part B and Part C's four cross-host handoff rows (Claude to
-Codex and Codex to Claude; deliberate stop and SIGKILL), with the TS-25.2
-host-transition proof and the local TS-25.5 report. Open: full cross-vendor
-TEST-S71 acceptance, deferred under TS-25.5; the Claude-to-Codex
-reviewer-verdict cell, which belongs to T-057 and is not shown; multi-session
-behavior, which is not claimed. See `evals/planar/README.md`, "Cross-host
-handoff", for the facts and limits. A Codex recovery check used a restored Git
-candidate with the original commit, product bytes and task history. A fresh
-installed session ran the first outstanding check and preserved the worker and
-approval records. The selected worker packet stayed unread in that session. A
-separate read-only session read the complete packet, verified the retained
-check against the same candidate and identified review as the next pending
-stage.
+precaution. What live
+interrupted handoff and Codex recovery have been verified is in the spec's
+[Status](spec.md#status).
 
 ### Resource lifecycle
 
@@ -657,41 +607,145 @@ the dedicated route on its verified surface. The Claude scenarios for both modes
 continuation between them and the fall-back have passed in the checks of the
 tasks that own them.
 
+## A task round
+
+One task's pass through the loop, under any profile. The driver is the session
+or the orchestrator; the checks are run by the driver in skill mode and by the
+check runner in workflow mode, never by the worker. Each step is written to
+the task's record as it happens, and a step counts as done only when its file
+is complete.
+
+```mermaid
+sequenceDiagram
+    participant D as Driver
+    participant T as Task record
+    participant P as Planner
+    participant M as Mapper
+    participant W as Worker
+    participant C as Checks
+    participant R as Reviewer
+    D->>T: create record, state pending
+    opt the profile has a plan stage
+        D->>P: plan the task
+        P-->>D: plan.md
+        D->>T: state planned
+    end
+    opt the profile has a map stage
+        D->>M: map the attempt
+        M-->>D: map-N.md
+        D->>T: state mapped
+    end
+    D->>T: write worker-packet-N.md, state packet-rendered
+    D->>W: worker packet
+    W-->>D: worker-report-N.md
+    D->>T: state worker-done
+    D->>C: the task's checks
+    C-->>D: checks-N.md
+    D->>T: state checks-done
+    alt a check failed
+        D->>T: state changes-requested
+    else every check passed
+        D->>T: write reviewer-packet-N.md, state review-packet-rendered
+        D->>R: reviewer packet
+        R-->>D: review
+        D->>T: state reviewed
+        D->>T: state approved, changes-requested or question
+    end
+```
+
+The diagram leaves out the empty change, the map-wrong restart and the stops;
+the states below and the task-record reference have them.
+
+## Task record states
+
+The `state` of a task record is the step most recently completed, or a stop.
+The diagram shows the main edges; the full table, with every cause, is in the
+[task-record reference](../plugins/planar/references/task-record.md#states). A
+state a profile has no stage for is skipped: with no plan stage there is no
+`planned`, and with no map stage a task goes to `packet-rendered` wherever the
+table sends it to `mapped`.
+
+```mermaid
+stateDiagram-v2
+    state "packet-rendered" as packet_rendered
+    state "worker-done" as worker_done
+    state "checks-done" as checks_done
+    state "review-packet-rendered" as review_packet_rendered
+    state "changes-requested" as changes_requested
+    [*] --> pending
+    pending --> planned
+    planned --> question
+    question --> planned
+    planned --> blocked
+    blocked --> planned
+    planned --> mapped
+    mapped --> packet_rendered
+    packet_rendered --> worker_done
+    packet_rendered --> checks_done: empty change
+    worker_done --> mapped: map wrong, new attempt
+    worker_done --> checks_done
+    checks_done --> review_packet_rendered: every check passed
+    checks_done --> approved: empty change, checks passed
+    checks_done --> changes_requested: a check failed
+    review_packet_rendered --> reviewed
+    reviewed --> approved
+    reviewed --> changes_requested
+    reviewed --> question
+    changes_requested --> mapped: new attempt
+    changes_requested --> blocked: limit or stall
+    question --> mapped: answered
+    blocked --> mapped: decided
+    approved --> [*]
+```
+
+## The conductor
+
+The conductor is a separate plugin under `plugins/conductor/`, with its own
+manifest namespace and catalog entry
+([ADR 0008](adr/0008-the-conductor-is-a-separate-plugin.md)). It is skills,
+agents and Markdown, like Planar. Planar has no dependency on it. The
+conductor reads Planar's project files, launches host sessions through
+impulsor, a separate tool outside this repository, and keeps its own state as
+Markdown under `<home>/conductor/`, beside Planar's projects and never inside
+one. Its parts and state formats are in
+[plugins/conductor/README.md](../plugins/conductor/README.md) and
+[references/state.md](../plugins/conductor/references/state.md).
+
+## The evaluation harness
+
+The `evals/` workspace is outside the installed plugin. It is Python, with
+dependencies locked and installed by uv, and its live runs are gated
+([ADR 0010](adr/0010-live-evals-behind-a-gate.md)). How it is built, its
+cases and its launch paths are in [evals/harness.md](evals/harness.md) and
+the [evaluation guide](evals/README.md).
+
+## Decisions
+
+The build choices this document describes are recorded in
+[docs/adr/](adr/README.md).
+
 ## What is deliberately missing
 
 - **No engine, database or compiled format.** When a step would have been
   safer, faster or simpler with one, the gap is written down with the
-  evidence for it. Nothing is built until that record justifies it.
+  evidence for it. Nothing is built until that record justifies it
+  ([ADR 0001](adr/0001-no-engine-markdown-is-the-source-of-truth.md)).
 - **Two scoped exceptions.** The digest helper of process introspection and
   the watchdog for long shell steps are the shipped scripts besides the
   workflow script. The digest helper is recorded as a gap with its reason, and
   it only reads logs and writes redacted digests to scratch. The watchdog
   starts a step, kills only by its declared kind's rules, and writes only a
-  heartbeat file to scratch.
+  heartbeat file to scratch ([ADR 0002](adr/0002-three-scoped-scripts.md)).
 - **No claims or leases.** One run works a project at a time, though that
-  run may code several tasks in parallel.
-- **No issue tracker sync.** A tracker key can name a project, and that is
-  all.
-- **Other harnesses.** The bounded Codex support is described under
-  [installation and status](../README.md#installation-and-status). Other
-  harnesses are not supported yet.
+  run may code several tasks in parallel
+  ([ADR 0009](adr/0009-one-run-per-project.md)).
 
 ## Packet preflight and complete evidence
 
-The driver checks each packet against the current canonical packet reference
-before dispatch, records its outcome and packet/candidate hashes, and rechecks
-mutable review inputs immediately before dispatch. The review packet includes
-the complete base-relative change, including new files, applicable check
-definitions and results, ownership and overlap accounts, and full prior
-reviews and answers. Missing required content or candidate drift blocks that
-dispatch; unavailable optional host observations alone do not. A malformed
-completed packet is preserved and replaced through immutable recovery.
-
-When evidence exceeds an output limit, the driver reads sequential bounded
-ranges and tracks coverage against the actual file hash, returning to any
-truncated ranges. Full historical reviews remain available; unread material
-is remaining work. Durable progress supports continuation or resume across
-turns. These rules implement TS-8.13 using existing files and shell operations.
+How the driver checks each packet before dispatch, and reads evidence that
+exceeds an output limit, is in
+[methodology.md, "Packet preflight and complete evidence"](methodology.md#packet-preflight-and-complete-evidence).
+It uses existing files and shell operations (TS-8.13).
 
 ## Discovery and amendment coordination
 
