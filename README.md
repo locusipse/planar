@@ -12,21 +12,9 @@ database.
 ## What Planar was
 
 Planar began as a local command-line tool backed by a single SQLite database.
-Agents in any harness, such as Claude Code, Codex, Copilot or Gemini, used it
-to record and share long-running work:
-
-- specifications, plans and tasks;
-- decisions, open questions and test scenarios;
-- sessions and handoff records;
-- claims with time-limited leases, so that two agents never worked on the same
-  task at once;
-- sync with Markdown workbench files and with issue trackers such as Jira and
-  GitHub Issues.
-
-The tool went through several implementations, the last a C++26 rewrite with
-a Lua workspace format. Over time the engine came to cost more than it gave
-back: its constraints shaped the agent workflows instead of serving them, and
-small scripts could reproduce much of what it produced.
+It is archived read-only (see [Acknowledgement](#acknowledgement)), and why
+this repository has no engine is recorded in
+[ADR 0001](docs/adr/0001-no-engine-markdown-is-the-source-of-truth.md).
 
 ## What Planar is now
 
@@ -39,33 +27,8 @@ This repository keeps the ideas that worked and drops the engine:
 Where an engine would clearly have helped, that gap is recorded rather than
 patched over, so that any future tooling has to show it is needed first.
 
-Planar's output is a spec bundle: the specs and their acceptance checks. The
-bundle is the contract with Centurion, a separate harness substrate. Centurion's
-own skills author a loop from the bundle and run it
-([direction](https://github.com/locusipse/centurion/blob/main/docs/direction.md#loop-authoring-skills-and-agent)). Whether Planar keeps its
-own local loop shapes for its own process is an open question.
-
-Discovery and operator change requests can be coordinated with
-`/planar:amend`. It records the evidence and impact, routes changes through
-existing draft, check and review procedures, and tracks downstream work and
-remaining verification. Existing execution and approval gates still apply.
-
-`/planar:introspect` audits a span of a project's agent session logs against
-the plugin's own contracts, not the work product. It reports each finding with
-its evidence, cost and a proposed route, and changes nothing; the operator
-chooses what to act on. One reviewed digest helper ships for it, the recorded,
-scoped exception to the no-engine rule. Digests stay local and redacted.
-
-Two further roles judge evidence outside the task loop, each on its own profile
-binding. The `gate-reviewer` reviews an eval gate or a release before a live run
-or a publication, and says both whether the run is safe to start and whether it
-would pass, replaying retained evidence first. It also holds a task's design
-gate, a review of the plan before implementation, when the task or the operator
-asks for one. The `auditor` audits records, evidence or a finished run against
-the plugin's contracts. Each writes one report under `reviews/`. The roles are
-shipped but have not yet been dispatched in a live run, and on Claude Code they
-need the plugin reinstalled and the session restarted before their first
-dispatch.
+What Planar does, its commands, the method and its review roles are in the
+[spec](docs/spec.md).
 
 ## Repository layout
 
@@ -96,72 +59,13 @@ no-model evaluation commands. A marketplace with the same name may already be
 registered to another source; resolve that in the host CLI before installation.
 
 Restart Claude Code to load it. For local development, run
-`claude --plugin-dir ./plugins/planar` from the repository root. The plugin
-contains the workflow instructions and components. The Claude scenarios have passed in the checks of the tasks that own them: the
-skill-mode loop under `minimal`; the planner, mapper, worker ladder, two
-reviewers and the hand-back to the operator under `basic`; autonomy with the
-decider; parallel rounds, including tasks held back for overlapping files and
-a stray change that is recorded and removed; workflow mode producing the same
-files as skill mode, under `minimal` and `basic`; a workflow-mode run stopped
-after a step and continued in skill mode; and the fall-back to skill mode when
-workflows are disabled.
+`claude --plugin-dir ./plugins/planar` from the repository root.
 
-For Codex, `plugins/planar/plugin.json` is the portable root manifest alongside
-the Claude manifest; both package the same skills, agents, profiles and
-references. With codex-cli 0.169.0, the actual repository `make install
-HOST=codex` and `make uninstall HOST=codex` targets passed in a disposable
-Codex home: the enabled package's complete inventory matched the candidate,
-and removal left no installed plugin or package cache. This CLI accepted the
-repository marketplace without a separate Codex marketplace descriptor.
-On Codex CLI 0.169.0, Planar verified marketplace installation and explicit
-invocation of the installed `planar:run` skill. The skill read its bundled host
-and profile references in an isolated `PLANAR_HOME`. The tested container had
-no mounts, and the inspected host project paths remained unchanged.
-
-A separate tracked-file scratch task verified the serial minimal sequence
-through the retained approval and task tick. A pinned worker made the change,
-the driver recorded and ran the independent check, and a separate pinned
-reviewer used fresh context. The launcher reported an error after the
-bookkeeping command, so clean parent-turn completion remains unverified.
-
-The separate installed-role smoke verified a bundled worker and its artifact
-in a local Codex container. Its original online grade was incomplete. An
-independent versioned offline check of the exact retained bytes accepted the
-Codex capability row.
-
-A fresh installed Codex session resumed a restored scratch candidate with a
-completed worker. It ran the next required check from durable project evidence
-and preserved the change, worker history and approval state. A separate
-read-only session read the complete selected packet, confirmed the retained
-check applied and identified review as the next stage.
-
-Four bounded cross-host handoff rows passed in the evaluation harness, with
-deliberate stops and controlled crashes in both directions. Automatic Codex
-skill activation, complete plaintext role-prompt delivery and an acceptance run
-of the final checks over all tasks remain pending. Richer Codex profiles,
-autonomy and workflow mode remain deferred for Codex.
-
-On Codex, a `driver: orchestrator` profile with the minimal topology runs its
-rounds through a dedicated orchestrator, so the chat stays free for the
-operator while a round runs. This is built on the verified surface only: the
-terminal Codex app (`codex` in a terminal, codex-tui) attached to the shared
-Codex app-server daemon, codex-cli 0.172.0 or newer, with v2 child agents.
-Steering is a stop request or a drafted amendment, applied at a stopped
-boundary. Other surfaces are refused, including a standalone terminal `codex`,
-and `driver: session` is the opt-out. The route's own acceptance is its live checks, still pending; the
-shipped `minimal` profile stays session driven. See
-the [evaluation notes](evals/planar/README.md#case-and-experiment-status)
-and [host contract](plugins/planar/references/hosts.md) for scope and limits.
-
-On Claude Code the dedicated route is off. The interactive CLI returns from
-every subagent dispatch at once, so the
-[run skill](plugins/planar/skills/run/SKILL.md) refuses a skill-mode run whose
-profile sets `driver: orchestrator` (the shipped `basic` and `basic-parallel`
-included) until a later amendment verifies how an orchestrator waits there. A
-`driver: session` profile, such as the shipped `minimal`, runs.
-
-See [architecture](docs/architecture.md) and [methodology](docs/methodology.md)
-for the components and workflow.
+What has been verified on Claude Code and on Codex, and what is still
+pending, is in the spec's [Status](docs/spec.md#status). See the
+[spec](docs/spec.md), [architecture](docs/architecture.md) and
+[methodology](docs/methodology.md) for what Planar does, how it is put
+together and how work is done with it.
 
 ## Development
 

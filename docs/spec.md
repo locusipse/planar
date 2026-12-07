@@ -1,0 +1,280 @@
+# Planar spec
+
+This is the anchor of Planar's spec: what the plugin does, as built. It states
+the behaviour in short and links the documents that hold the detail of one
+area. Those documents keep their names and stay in use; this one does not copy
+them. How Planar is put together is in [architecture.md](architecture.md), and
+why a build choice was made is in the [ADRs](adr/README.md).
+
+## What Planar does
+
+Planar is a plugin for Claude Code and Codex for long-running, spec-driven
+agent work. It moves the understanding of a piece of work out of one
+conversation and into Markdown specs, then executes the work in small tasks.
+Each task is done by a worker that sees only what the specs give it, checked
+by someone other than the worker, and judged by a reviewer that did not write
+it. Everything that must outlast a session (the specs, the task list and a
+record for each task) is a Markdown file in the project's directory, by
+default `~/.planar/projects/<project>/`.
+
+There is no engine binary, no database and no compiled format
+([ADR 0001](adr/0001-no-engine-markdown-is-the-source-of-truth.md)). Where a
+step would have been safer, faster or simpler with one, the gap is recorded
+with its evidence instead of building the tool.
+
+## Status
+
+**Status (2026-12-07).** The plugin contains the skills, agents, profiles,
+references and workflow this spec describes. This section is the one place
+that says what has been verified; the evidence is in
+[evals/planar/README.md](../evals/planar/README.md#case-and-experiment-status),
+"Case and experiment status" and
+["Cross-host handoff"](../evals/planar/README.md#cross-host-handoff).
+
+### Claude Code
+
+The Claude scenarios have passed in the checks of the tasks that own them: the
+skill-mode loop under `minimal`; the planner, mapper, worker ladder, two
+reviewers and the hand-back to the operator under `basic`; autonomy with the
+decider; parallel rounds, including tasks held back for overlapping files and
+a stray change that is recorded and removed; workflow mode producing the same
+files as skill mode, under `minimal` and `basic`; a workflow-mode run stopped
+after a step and continued in skill mode; and the fall-back to skill mode when
+workflows are disabled.
+
+On Claude Code the dedicated route is off. The interactive CLI returns from
+every subagent dispatch at once, so the
+[run skill](../plugins/planar/skills/run/SKILL.md) refuses a skill-mode run
+whose profile sets `driver: orchestrator` (the shipped `basic` and
+`basic-parallel` included) until a later amendment verifies how an
+orchestrator waits there. A `driver: session` profile, such as the shipped
+`minimal`, runs.
+
+### Codex
+
+For Codex, `plugins/planar/plugin.json` is the portable root manifest alongside
+the Claude manifest; both package the same skills, agents, profiles and
+references. With codex-cli 0.169.0, the actual repository `make install
+HOST=codex` and `make uninstall HOST=codex` targets passed in a disposable
+Codex home: the enabled package's complete inventory matched the candidate,
+and removal left no installed plugin or package cache. This CLI accepted the
+repository marketplace without a separate Codex marketplace descriptor.
+On Codex CLI 0.169.0, Planar verified marketplace installation and explicit
+invocation of the installed `planar:run` skill. The skill read its bundled host
+and profile references in an isolated `PLANAR_HOME`. The tested container had
+no mounts, and the inspected host project paths remained unchanged.
+
+A separate tracked-file scratch task verified the serial minimal sequence
+through the retained approval and task tick. A pinned worker made the change,
+the driver recorded and ran the independent check, and a separate pinned
+reviewer used fresh context. The launcher reported an error after the
+bookkeeping command, so clean parent-turn completion remains unverified.
+
+The separate installed-role smoke verified a bundled worker and its artifact
+in a local Codex container. Its original online grade was incomplete. An
+independent versioned offline check of the exact retained bytes accepted the
+Codex capability row.
+
+A fresh installed Codex session resumed a restored scratch candidate with a
+completed worker. It ran the next required check from durable project evidence
+and preserved the change, worker history and approval state. A separate
+read-only session read the complete selected packet, confirmed the retained
+check applied and identified review as the next stage. The restored candidate
+kept the original commit, product bytes and task history, and the selected
+worker packet stayed unread in the resuming session.
+
+Richer Codex profiles, autonomy and workflow mode remain deferred for Codex.
+
+On Codex, a `driver: orchestrator` profile with the minimal topology runs its
+rounds through a dedicated orchestrator, so the chat stays free for the
+operator while a round runs. This is built on the verified surface only: the
+terminal Codex app (`codex` in a terminal, codex-tui) attached to the shared
+Codex app-server daemon, codex-cli 0.172.0 or newer, with v2 child agents.
+Steering is a stop request or a drafted amendment, applied at a stopped
+boundary. Other surfaces are refused, including a standalone terminal `codex`,
+and `driver: session` is the opt-out. The route's own acceptance is its live
+checks, still pending; the shipped `minimal` profile stays session driven. See
+the [host contract](../plugins/planar/references/hosts.md) for scope and limits
+([ADR 0007](adr/0007-dedicated-orchestrator-route.md)).
+
+### Across hosts
+
+Four bounded live cross-host handoff rows are accepted in the evaluation
+harness, in both directions (deliberate stop and SIGKILL), one credited
+execution each. T-046 closes Part B and Part C's four cross-host
+handoff rows (Claude to Codex and Codex to Claude; deliberate stop and
+SIGKILL), with the TS-25.2 host-transition proof and the local TS-25.5 report.
+Open: full cross-vendor TEST-S71 acceptance, deferred under TS-25.5; the
+Claude-to-Codex reviewer-verdict cell, which belongs to T-057 and is not shown;
+multi-session behavior, which is not claimed. The facts and limits are in
+`evals/planar/README.md`, "Cross-host handoff".
+
+### Still pending
+
+Automatic Codex skill activation, complete plaintext role-prompt delivery, and
+an acceptance run of the final checks over all tasks.
+
+## Commands
+
+The skills are the commands the operator runs:
+
+- **`/planar:project`** starts a project, or reports the policy, profile and
+  next task of an existing one.
+- **`/planar:draft`** drafts or revises the specs, one at a time, and records
+  answers to open questions.
+- **`/planar:check`** runs the ID, citation and traceability check on the
+  spec set.
+- **`/planar:review`** has the spec set reviewed and takes the operator's
+  approval, including for amendments.
+- **`/planar:run`** executes an approved project's tasks in rounds and resumes
+  an interrupted run.
+- **`/planar:gap`** records a step that would have been safer, faster or
+  simpler with an engine, a database or a compiled format.
+- **`/planar:replicate`** copies a project's files into its repository when
+  replication is on; the run and review skills call it.
+- **`/planar:amend`** captures a discovery or change request and coordinates
+  its propagation through the existing routes.
+- **`/planar:introspect`** audits a span of session logs against the plugin's
+  contracts with process auditors and reports findings with proposed routes;
+  it changes nothing.
+
+Each skill's own contract is its `SKILL.md` under
+[plugins/planar/skills/](../plugins/planar/skills/).
+
+## The method
+
+The method has two phases, set out step by step in
+[methodology.md](methodology.md), the specialized document for how work is
+done with Planar:
+
+1. **Specs.** Name the project, gather context into `context.md`, draft five
+   specs (PRD, tech spec, layout, testing spec, tasks) with stable section
+   IDs and a cited source for every factual claim, check IDs, citations and
+   traceability, have the set reviewed by spec reviewers, and take the
+   operator's approval. Execution does not start without both approvals
+   ([methodology.md, "Phase 1: specs"](methodology.md#phase-1-specs)).
+2. **Execution.** Take the tasks in order, one round at a time: render a
+   worker packet, have the worker implement, run the checks independently,
+   render a reviewer packet, and have the reviewers judge. An approved task is
+   ticked and, under the default policy, committed in the project's worktree
+   ([methodology.md, "Phase 2: execution"](methodology.md#phase-2-execution)).
+
+No role approves its own work: whoever drives the loop does not review, the
+worker does not approve, and no reviewer makes the fixes it asks for. The
+roles are listed in [methodology.md, "Roles"](methodology.md#roles), and the
+agents and their bindings in [architecture.md, "Agents"](architecture.md#agents).
+
+The rest of the behaviour is in methodology.md too: dependency graphs, stopping
+and resuming, changing a spec after approval, autonomous runs, skill mode and
+workflow mode, replication, resource lifecycle, progress and stops, process
+introspection, the gap log, packet preflight and complete evidence, and
+discoveries and propagation.
+
+## Amendments, introspection and review roles
+
+Discovery and operator change requests can be coordinated with
+`/planar:amend`. It records the evidence and impact, routes changes through
+existing draft, check and review procedures, and tracks downstream work and
+remaining verification. Existing execution and approval gates still apply
+([references/amendments.md](../plugins/planar/references/amendments.md)).
+
+`/planar:introspect` audits a span of a project's agent session logs against
+the plugin's own contracts, not the work product. It reports each finding with
+its evidence, cost and a proposed route, and changes nothing; the operator
+chooses what to act on. One reviewed digest helper ships for it, the recorded,
+scoped exception to the no-engine rule
+([ADR 0002](adr/0002-three-scoped-scripts.md)). Digests stay local and
+redacted.
+
+Two further roles judge evidence outside the task loop, each on its own profile
+binding. The `gate-reviewer` reviews an eval gate or a release before a live run
+or a publication, and says both whether the run is safe to start and whether it
+would pass, replaying retained evidence first. It also holds a task's design
+gate, a review of the plan before implementation, when the task or the operator
+asks for one. The `auditor` audits records, evidence or a finished run against
+the plugin's contracts. Each writes one report under `reviews/`. The roles are
+shipped but have not yet been dispatched in a live run, and on Claude Code they
+need the plugin reinstalled and the session restarted before their first
+dispatch.
+
+## Specialized documents
+
+Each of these holds the detail of one area and is the single definition of
+its format or rule. Skills and agents read them.
+
+| Area | Document |
+|---|---|
+| How work is done: phases, roles, gates, stops, amendments, modes, introspection, the gap log | [methodology.md](methodology.md) |
+| The five specs, their sections and IDs | [specs](../plugins/planar/references/specs.md), [conventions](../plugins/planar/references/conventions.md) |
+| Spec review: focuses and lenses | [spec-review](../plugins/planar/references/spec-review.md) |
+| The project directory and `project.yaml` | [project](../plugins/planar/references/project.md) |
+| Settings, policies and profiles | [settings](../plugins/planar/references/settings.md), [profiles](../plugins/planar/references/profiles.md) |
+| The task list | [tasks](../plugins/planar/references/tasks.md) |
+| The execution loop and its dispatch templates | [loop](../plugins/planar/references/loop.md) |
+| Plans and symbol maps | [plans](../plugins/planar/references/plans.md) |
+| Packets | [packets](../plugins/planar/references/packets.md) |
+| The task record and its states | [task-record](../plugins/planar/references/task-record.md) |
+| Escalation and the operator's decisions | [escalation](../plugins/planar/references/escalation.md) |
+| Discoveries and amendments | [amendments](../plugins/planar/references/amendments.md) |
+| Resource lifecycle, progress and stops | [lifecycle](../plugins/planar/references/lifecycle.md) |
+| What differs between Claude Code and Codex | [hosts](../plugins/planar/references/hosts.md) |
+| The conductor | [conductor README](../plugins/conductor/README.md) and its [references](../plugins/conductor/references/) |
+| What an eval grade measures | [docs/evals/measurements.md](evals/measurements.md) |
+
+## Hosts
+
+Planar runs on Claude Code and on Codex, from one Markdown core
+([ADR 0005](adr/0005-one-core-two-manifests.md)). Each skill selects the host
+before acting. When a required role file, fresh context, instruction delivery,
+restriction, pin, effort or capability of the host cannot be honoured, the
+skill refuses the profile or stops before dispatch, and never silently
+substitutes or upgrades. On Codex, a `driver: orchestrator` profile with the
+minimal topology runs its rounds through a dedicated orchestrator on the
+verified surface only
+([ADR 0007](adr/0007-dedicated-orchestrator-route.md)); richer Codex profiles,
+autonomy and workflow mode remain deferred for Codex. Workflow mode is
+Claude-only ([ADR 0006](adr/0006-skill-mode-and-workflow-mode.md)). No other
+harness is supported. What has been verified on each host is under
+[Status](#status); the host contract is
+[references/hosts.md](../plugins/planar/references/hosts.md).
+
+## The conductor
+
+The conductor, a separate plugin in this repository, starts Planar runs in
+host sessions through impulsor, follows each run by reading the files Planar
+already writes, and answers for the operator within a stated authority line.
+Planar never calls it and keeps working without it
+([ADR 0008](adr/0008-the-conductor-is-a-separate-plugin.md)). Its behaviour is
+in [plugins/conductor/README.md](../plugins/conductor/README.md) and its
+references: [authority](../plugins/conductor/references/authority.md),
+[orchestrations](../plugins/conductor/references/orchestrations.md),
+[state](../plugins/conductor/references/state.md),
+[triage](../plugins/conductor/references/triage.md) and
+[impulsor](../plugins/conductor/references/impulsor.md).
+
+## Verification
+
+- The evaluation harness, its cases and what a grade measures:
+  [docs/evals/README.md](evals/README.md) and
+  [docs/evals/measurements.md](evals/measurements.md).
+- Commands, gates and recovery for the evals workspace:
+  [evals/README.md](../evals/README.md). Live runs need authorization and an
+  independent gate ([ADR 0010](adr/0010-live-evals-behind-a-gate.md)).
+- TLA+ models of the dedicated route, the spec gate and the task lifecycle,
+  with their TLC results: [docs/formal/README.md](formal/README.md). They are
+  a spike, not a standing check.
+
+## Where the working specs live
+
+Planar's own working spec set, a five-spec Planar project, is at
+`~/.planar/projects/planar/`, outside this repository
+([ADR 0003](adr/0003-project-files-live-outside-the-repository.md)). Its IDs
+(`PRD-R…`, `TS-…`, `LAY-…`, `TEST-…`, `T-…`) are the ones the references and
+this spec cite. Nothing from it is replicated here, so a clone cannot resolve
+those IDs.
+
+## Keeping this true
+
+This spec, [architecture.md](architecture.md) and [methodology.md](methodology.md)
+describe the system as it is. A change to what Planar does is not finished
+until they say the same thing.
