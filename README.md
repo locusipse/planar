@@ -1,12 +1,17 @@
 # Planar
 
 Planar is the ledger of in-flight work. It records who holds each piece of
-work and the context another person or agent needs to pick it up. The first ledger tool reads a version-one workspace JSON export.
-Run `python3 ledger/snapshot.py --snapshot export.json orient` for the current
-handoff, or replace `orient` with `history --item ID` for an item's events and
-links. Add `--json` before the command for structured output. Use
-`orient --offline` to skip GitHub pull request checks. The [commit capture guide](docs/spec.md#commit-capture)
-explains how to record new commits in a local ledger.
+work and the context another person or agent needs to pick it up. Use the local ledger from this checkout with Python 3.12 or newer.
+
+```sh
+ledger/planar --directory ./work-ledger import workspace-export.json
+ledger/planar --directory ./work-ledger orient
+ledger/planar --directory ./work-ledger history --search handoff
+```
+
+Choose a private directory outside a tracked working tree. A new ledger can
+also start empty. See the [local CLI](docs/spec.md#local-work-ledger) for
+writes, commit attribution, exports and the read-only snapshot reader.
 
 This repository currently ships the spec-writing plugin for Claude Code and
 Codex under the name `planar`. Its spec shapes belong to Forma and will move

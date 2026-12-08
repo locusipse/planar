@@ -38,7 +38,7 @@ def setup(repo, directory, preview):
         directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         git(repo, "config", "--local", "planar.ledgerDirectory", str(directory))
         git(repo, "config", "--local", "core.hooksPath", str(hooks))
-    print(f"{repo} -> {directory}")
+    return f"{repo} -> {directory}"
 
 
 def enqueue(repo):
@@ -99,7 +99,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "setup-hooks":
-            setup(args.repo.resolve(), args.directory.resolve(), args.dry_run)
+            print(setup(args.repo.resolve(), args.directory.resolve(), args.dry_run))
         elif args.command == "enqueue":
             enqueue(Path.cwd())
         else:

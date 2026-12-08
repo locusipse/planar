@@ -12,6 +12,10 @@ from urllib.parse import urlsplit
 def read_snapshot(path):
     with path.open(encoding="utf-8") as stream:
         data = json.load(stream)
+    return decode_snapshot(data)
+
+
+def decode_snapshot(data):
     if data["schema_version"] != 1:
         raise ValueError("expected workspace export schema version 1")
     items = {}

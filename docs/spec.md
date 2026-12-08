@@ -6,6 +6,23 @@ area. Those documents keep their names and stay in use; this one does not copy
 them. How Planar is put together is in [architecture.md](architecture.md), and
 why a build choice was made is in the [ADRs](adr/README.md).
 
+## Local work ledger
+
+Run `ledger/planar --directory DIR COMMAND` from the checkout. Add `--json`
+before the command for machine-readable output. Use a private directory for
+each ledger. The commands operate on one local SQLite database.
+
+| Command | Result |
+|---|---|
+| `import FILE` | Load a complete workspace v1 export into an empty ledger. Repeating the same import preserves edits made since the first import. A partial or conflicting import rolls back. |
+| `new TITLE --next STEP`, `update ID`, `list [--all]` | Track status, next steps, repository paths and PRs. Include completed items with `--all`. |
+| `link ID TARGET --kind KIND`, `event SUMMARY [--item ID]` | Record a reference or a manual event. Events can stand on their own. |
+| `orient [--offline] [--events N]` | Resume work with item state, recent events, attention flags and unclaimed commits. |
+| `history [--item ID or --unattached] [--search TEXT]` | Look up work items, links, and event history, including completed items. |
+| `setup-hooks --repo PATH [--dry-run]` | Enable or preview [durable commit capture](#commit-capture) for one repository. |
+| `attach ID COMMIT --repo PATH`, `attribute ID [COMMIT] --repo PATH --actor NAME [--next STEP]` | Associate a recorded commit with work. Attribution also records its author and can set a next step in the same transaction. Omitting the commit selects the repository’s latest unclaimed one. |
+| `export [--out FILE]` | Write a full workspace-compatible JSON snapshot with a dated default filename. |
+
 ## Workspace ledger snapshots
 
 The standalone reader in [ledger/snapshot.py](../ledger/snapshot.py) reads a
