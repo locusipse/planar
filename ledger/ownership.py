@@ -99,3 +99,27 @@ def edge(db, args):
         (args.item, args.home, args.target),
     )
     return dependencies(db, args.item)
+
+
+def parent(db, ident, target, home=""):
+    """Set the part-of relation while the caller holds the write transaction."""
+    store.item(db, ident)
+    if target is None:
+        db.execute("DELETE FROM parents WHERE item=?", (ident,))
+        return
+    if not home:
+        store.item(db, target)
+        cycle = db.execute(
+            """WITH RECURSIVE ancestors(id) AS (
+            SELECT ? UNION SELECT p.target FROM parents p JOIN ancestors a ON a.id=p.item
+            WHERE p.home=''
+        ) SELECT 1 FROM ancestors WHERE id=?""",
+            (target, ident),
+        ).fetchone()
+        if cycle:
+            raise ValueError("parent would create a cycle")
+    db.execute(
+        """INSERT INTO parents(item,home,target) VALUES(?,?,?)
+        ON CONFLICT(item) DO UPDATE SET home=excluded.home,target=excluded.target""",
+        (ident, home, target),
+    )

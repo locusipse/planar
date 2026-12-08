@@ -35,6 +35,8 @@ class HandoffTest(unittest.TestCase):
         self.cli("first", "blocked-by", "2", "1")
         self.cli("first", "event", "context", "--item", "2")
         self.cli("first", "link", "2", "spec.md", "--kind", "doc")
+        self.cli("first", "part-of", "2", "--parent", "1")
+        self.cli("first", "part-of", "1", "--parent", "2", fails=True)
         lease = self.cli("first", "claim", "2", "--holder", "agent")
         self.assertEqual(1, lease["generation"])
         packet = self.root / "handoff.json"
@@ -77,6 +79,8 @@ class HandoffTest(unittest.TestCase):
         self.assertEqual(
             [{"home": first, "target": 1}], self.cli("second", "dependencies", ident)
         )
+        received = self.cli("second", "history", "--item", ident)["work_items"][0]
+        self.assertEqual({"home": first, "target": 1}, received["part_of"])
         back = self.root / "back.json"
         self.cli("second", "transfer", ident, "--to", first, "--out", back)
         returned = str(self.cli("first", "accept", back))

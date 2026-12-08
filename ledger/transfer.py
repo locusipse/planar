@@ -74,6 +74,11 @@ def prepare(db, args):
             )
         ],
     )
+    parent = db.execute(
+        "SELECT home,target FROM parents WHERE item=?", (args.item,)
+    ).fetchone()
+    if parent:
+        packet["parent"] = dict(home=parent["home"] or home, target=parent["target"])
     db.execute(
         "INSERT INTO departures VALUES(?,?,?)",
         (args.item, destination, json.dumps(packet)),
@@ -137,6 +142,9 @@ def accept(db, packet):
                 ident,
             ),
         )
+    if parent := packet.get("parent"):
+        home = parent["home"] if parent["home"] != packet["destination"] else ""
+        ownership.parent(db, ident, parent["target"], home)
     for edge in packet["dependencies"]:
         home = edge["home"] if edge["home"] != packet["destination"] else ""
         db.execute("INSERT INTO edges VALUES(?,?,?)", (ident, home, edge["target"]))
