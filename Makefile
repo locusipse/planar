@@ -85,7 +85,7 @@ zig-lint: check-zig
 	$(ZIG) fmt --check native
 	$(ZLINT) --deny-warnings native
 sql-lint:
-	$(SQLFLUFF) lint migrations ledger/sqlx.sql native/export.sql
+	$(SQLFLUFF) lint migrations ledger/sqlx.sql native/export.sql native/packet.sql
 	cat native/rows.sql native/orient.sql | $(SQLFLUFF) lint --stdin-filename native/orientation.sql -
 check-zig-latest: check-zig
 	python3 native/check_zig_release.py

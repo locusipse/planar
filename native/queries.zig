@@ -71,6 +71,9 @@ pub fn filter(c: Context, root: *V, search: []const u8) !void {
 pub fn writeExport(c: Context, db: Db, path: []const u8) !void {
     const result = try db.scalar(c.a, @embedFile("export.sql"), &.{});
     try db.exec("COMMIT");
+    try writeJson(c, path, result);
+}
+pub fn writeJson(c: Context, path: []const u8, result: []const u8) !void {
     var file = try std.Io.Dir.cwd().createFileAtomic(c.io, path, .{ .replace = true });
     defer file.deinit(c.io);
     try file.file.writeStreamingAll(c.io, result);

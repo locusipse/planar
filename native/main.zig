@@ -10,6 +10,7 @@ const usage =
     \\  list [--all] | history [--item ID | --unattached] [--search TEXT]
     \\  new | update | link | event | home | claim | renew | release | complete
     \\  dependencies | blocked-by | part-of | record-commit | attach | attribute
+    \\  transfer ID --to HOME --out FILE [--holder NAME --generation N] | accept FILE
     \\  export [--out FILE] | migrate up | migrate down
     \\  import FILE | restore FILE --previous-home-offline
     \\  setup-hooks --repo PATH [--dry-run]
@@ -162,7 +163,7 @@ fn run(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(c.a);
     const out = std.Io.File.stdout();
     if (args.len == 2 and eq(u8, args[1], "--help")) return out.writeStreamingAll(c.io, usage);
-    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.5\n");
+    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.6\n");
     const o = try Options.parse(args[1..]);
     var mutation = if (o.work_cmd) |cmd| try work.parse(c.a, cmd, o.work_argv) else null;
     const cwd = try std.process.currentPathAlloc(c.io, c.a);
@@ -176,6 +177,17 @@ fn run(init: std.process.Init) !void {
     const parent = std.fs.path.dirname(file) orelse return error.Usage;
     const standard = eq(u8, std.fs.path.basename(file), "ledger.db");
     const dir = if (standard) parent else try std.fmt.allocPrint(c.a, "{s}.receipts", .{file});
+    var packet_path: ?[]const u8 = null;
+    if (o.work_cmd == .transfer) {
+        const raw = mutation.?.out.?;
+        const base = try canonical(c, std.fs.path.dirname(raw) orelse ".");
+        packet_path = try std.fs.path.resolve(c.a, &.{ base, std.fs.path.basename(raw) });
+        const dest = try canonical(c, packet_path.?);
+        if (eq(u8, dest, dir) or std.mem.startsWith(u8, dest, try std.mem.concat(c.a, u8, &.{ dir, "/" }))) return error.PacketInsideLedger;
+        for ([_][]const u8{ "", "-wal", "-shm", "-journal" }) |suffix| {
+            if (eq(u8, dest, try std.mem.concat(c.a, u8, &.{ file, suffix }))) return error.UnsafePacketDestination;
+        }
+    }
     const pending = try std.fs.path.join(c.a, &.{ dir, "pending" });
     if (eq(u8, o.command, "setup-hooks")) {
         if (!standard) return error.NonstandardHookDatabase;
@@ -199,8 +211,12 @@ fn run(init: std.process.Init) !void {
         return;
     }
     if (o.work_cmd) |cmd| {
-        const result = try work.execute(c, db, cmd, mutation.?);
+        var result = try work.execute(c, db, cmd, mutation.?);
         try db.exec("COMMIT");
+        if (cmd == .transfer) {
+            try @import("queries.zig").writeJson(c, packet_path.?, result);
+            result = try std.json.Stringify.valueAlloc(c.a, mutation.?.out.?, .{});
+        }
         if (!o.json and eq(u8, result, "null")) return;
         const value = (try std.json.parseFromSlice(std.json.Value, c.a, result, .{})).value;
         const rendered = if (o.json) result else switch (value) {

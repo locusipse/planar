@@ -1,4 +1,5 @@
 """Verify the executable at its public interface against the Python ledger."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 import json
@@ -335,6 +336,63 @@ class NativeLedger(unittest.TestCase):
         data["work_items"][0]["title"] = "conflict"
         source.write_text(json.dumps(data))
         self.assertNotEqual(self.cli("import", source, check=False).returncode, 0)
+
+    def test_cross_client_authority_transfer(self):
+        for sender, receiver in ((BINARY, REFERENCE), (REFERENCE, BINARY), (BINARY, BINARY)):
+            with self.subTest(sender=sender, receiver=receiver):
+                root = self.root / (sender.parent.name + "-" + receiver.parent.name)
+                source, dest = root / "source", root / "destination"
+                self.directory = dest
+                destination = self.cli("home").stdout.strip()
+                self.cli("event", "local attribution", "--repo", "repo", "--commit", "abc")
+                self.directory = source
+                origin = self.cli("home").stdout.strip()
+                self.cli("new", "unrelated private work", "--next", "wait")
+                self.cli("new", "café 🧭", "--next", "resume")
+                self.cli("link", "2", "spec.md")
+                self.cli("event", "source history", "--item", "2", "--repo", "repo", "--commit", "abc")
+                self.cli("blocked-by", "2", "1")
+                self.cli("part-of", "2", "--parent", "1")
+                self.cli("claim", "2", "--holder", "agent")
+                args = ["transfer", "2", "--to", destination, "--holder", "agent", "--generation"]
+                packet = root / "packet.json"
+                self.assertNotEqual(self.cli(*args, "2", "--out", packet, program=sender, check=False).returncode, 0)
+                self.assertNotEqual(self.cli(*args, "1", "--out", source / "inside", program=sender, check=False).returncode, 0)
+                self.assertNotEqual(self.cli(*args, "1", "--out", root / "missing/packet", program=sender, check=False).returncode, 0)
+                self.assertNotEqual(self.cli("update", "2", "--next", "stale", check=False).returncode, 0)
+                self.cli(*args, "1", "--out", packet, program=sender)
+                payload = json.loads(packet.read_text())
+                self.assertNotIn("unrelated private work", packet.read_text())
+                self.cli(*args, "1", "--out", packet, program=receiver)
+                self.assertEqual(payload, json.loads(packet.read_text()))
+                self.assertNotEqual(self.cli("accept", packet, program=receiver, check=False).returncode, 0)
+                self.directory = dest
+                bad = root / "bad.json"
+                broken = dict(payload, dependencies=[{"home": origin, "target": 0}])
+                bad.write_text(json.dumps(broken))
+                self.assertNotEqual(self.cli("accept", bad, program=receiver, check=False).returncode, 0)
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    attempts = [pool.submit(self.cli, "accept", packet, program=client)
+                                for client in (receiver, sender)]
+                    ident, replay = [attempt.result().stdout.strip() for attempt in attempts]
+                self.assertEqual(ident, replay)
+                self.assertEqual(ident, "1")
+                self.assertEqual(self.cli("accept", packet, program=sender).stdout.strip(), ident)
+                changed = dict(payload, generation=9)
+                bad.write_text(json.dumps(changed))
+                self.assertNotEqual(self.cli("accept", bad, program=receiver, check=False).returncode, 0)
+                view = json.loads(self.cli("--json", "history", "--item", ident).stdout)
+                self.assertEqual(view["work_items"][0]["part_of"], {"home": origin, "target": 1})
+                self.assertEqual(view["work_items"][0]["blocked_by"], [{"home": origin, "target": 1}])
+                self.assertIn("source history [source commit abc]", [e["summary"] for e in view["events"]])
+                lease = json.loads(self.cli("--json", "claim", ident, "--holder", "new").stdout)
+                self.assertEqual(lease["generation"], 3)
+                back = root / "back.json"
+                self.cli("transfer", ident, "--to", origin, "--out", back, "--holder", "new",
+                         "--generation", "3", program=receiver)
+                self.directory = source
+                self.assertEqual(self.cli("accept", back, program=sender).stdout.strip(), "3")
+                self.assertNotEqual(self.cli("claim", "2", "--holder", "old", check=False).returncode, 0)
 
     def test_original_workspace_v1_upgrade(self):
         schema = (REFERENCE.parent / "fixtures/workspace_v1.sql").read_text()

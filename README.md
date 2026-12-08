@@ -17,7 +17,7 @@ zig-out/native/planar --directory ./work-ledger orient --offline
 ```
 
 Copy the resulting `planar` file to the target machine. The native commands
-cover local work items, leases, relationships, history, snapshot import and export, backup restore, and Git capture. See the [standalone CLI](docs/spec.md#standalone-executable).
+cover local work items, leases, relationships, history, snapshot import and export, backup restore, authority transfer and Git capture. See the [standalone CLI](docs/spec.md#standalone-executable).
 
 Choose a private directory outside a tracked working tree. A new ledger can
 also start empty. See the [local CLI](docs/spec.md#local-work-ledger) for
