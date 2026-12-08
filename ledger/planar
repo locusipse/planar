@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Track work in a local Planar ledger."""
+
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import tempfile
+
+import capture
+import snapshot
+import store
+
+
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--directory", type=Path, required=True)
+    parser.add_argument("--json", action="store_true")
+    cmd = parser.add_subparsers(dest="command", required=True)
+    cmd.add_parser("import").add_argument("source", type=Path)
+    cmd.add_parser("export").add_argument("--out", type=Path)
+    view = cmd.add_parser("orient")
+    view.add_argument("--offline", action="store_true")
+    view.add_argument("--events", type=int, default=10)
+    history = cmd.add_parser("history")
+    group = history.add_mutually_exclusive_group()
+    group.add_argument("--item", type=int)
+    group.add_argument("--unattached", action="store_true")
+    history.add_argument("--search", help="case-insensitive literal substring")
+    cmd.add_parser("list").add_argument("--all", action="store_true")
+    for command in ("new", "update"):
+        sub = cmd.add_parser(command)
+        if command == "new":
+            sub.add_argument("title")
+        else:
+            sub.add_argument("item", type=int)
+            sub.add_argument("--title")
+        sub.add_argument("--next", required=command == "new")
+        sub.add_argument("--status", choices=("active", "blocked", "done"))
+        sub.add_argument("--repo", action="append", default=[])
+        sub.add_argument("--pr", action="append", default=[])
+    link = cmd.add_parser("link")
+    link.add_argument("item", type=int)
+    link.add_argument("target")
+    link.add_argument(
+        "--kind", choices=("adr", "doc", "inbox", "pr", "other"), default="other"
+    )
+    event = cmd.add_parser("event")
+    event.add_argument("summary")
+    event.add_argument("--item", type=int)
+    for field in ("repo", "branch", "commit"):
+        event.add_argument("--" + field)
+    event.add_argument("--actor", default="human")
+    for command in ("attach", "attribute"):
+        sub = cmd.add_parser(command)
+        sub.add_argument("item", type=int)
+        sub.add_argument("commit", nargs="?" if command == "attribute" else None)
+        sub.add_argument("--repo", type=Path, default=Path.cwd())
+        if command == "attribute":
+            sub.add_argument("--actor", required=True)
+            sub.add_argument("--next")
+    setup = cmd.add_parser("setup-hooks")
+    setup.add_argument("--repo", type=Path, required=True)
+    setup.add_argument("--dry-run", action="store_true")
+    return parser
+
+
+def write_export(data, path):
+    # Replace only after the entire file has been written.
+    with tempfile.NamedTemporaryFile(
+        "w", dir=path.parent, delete=False, encoding="utf-8"
+    ) as out:
+        tmp = Path(out.name)
+        try:
+            json.dump(data, out, indent=2)
+            out.write("\n")
+            out.flush()
+            os.fsync(out.fileno())
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+    try:
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def history_view(items, events, args):
+    if args.item is not None and args.item not in items:
+        raise ValueError(f"unknown work item {args.item}")
+    selected = list(items.values()) if args.item is None else [items[args.item]]
+    if args.unattached:
+        selected = []
+    if args.unattached or args.item is not None:
+        events = [e for e in events if e["work_item_id"] == args.item]
+    if args.search:
+        term = args.search.casefold()
+
+        def matches(row):
+            return term in json.dumps(row, ensure_ascii=False).casefold()
+
+        selected = [i for i in selected if matches(i)]
+        events = [e for e in events if matches(e)]
+    return {"work_items": selected, "events": events}
+
+
+def run(args):
+    directory = args.directory.resolve()
+    cmd = args.command
+    if cmd == "setup-hooks":
+        return capture.setup(args.repo.resolve(), directory, args.dry_run)
+    commits = capture.drain(directory)
+    with store.transaction(directory) as db:
+        if cmd == "import":
+            store.import_data(db, args.source)
+        store.ingest(db, commits)
+        if cmd in ("orient", "history", "list", "export"):
+            data = store.export_data(db)
+        elif cmd in ("new", "update"):
+            return store.change_item(
+                db,
+                getattr(args, "item", None),
+                args.title,
+                args.status,
+                args.next,
+                args.repo,
+                args.pr,
+            )
+        elif cmd == "link":
+            store.add_link(db, args.item, args.kind, args.target)
+        elif cmd == "event":
+            return db.execute(
+                """INSERT INTO events(time,repo,branch,commit_hash,actor,summary,work_item_id)
+                VALUES(?,?,?,?,?,?,?)""",
+                (
+                    store.now(),
+                    args.repo,
+                    args.branch,
+                    args.commit,
+                    args.actor,
+                    args.summary,
+                    args.item,
+                ),
+            ).lastrowid
+        elif cmd in ("attribute", "attach"):
+            repo = capture.git(args.repo, "rev-parse", "--show-toplevel")
+            return store.attribute(
+                db,
+                args.item,
+                repo,
+                args.commit,
+                getattr(args, "actor", None),
+                getattr(args, "next", None),
+            )
+    if cmd == "export":
+        path = args.out or directory / (
+            "export-" + store.now().replace(":", "-") + ".json"
+        )
+        if path.resolve() == (directory / "ledger.db").resolve():
+            raise ValueError("export destination is the live database")
+        write_export(data, path)
+        return str(path)
+    if cmd not in ("orient", "history", "list"):
+        return
+    items, events = snapshot.decode_snapshot(data)
+    if cmd == "history":
+        return history_view(items, events, args)
+    if cmd == "list":
+        return {
+            "work_items": [
+                i for i in items.values() if args.all or i["status"] != "done"
+            ]
+        }
+    if args.events < 0:
+        raise ValueError("--events must be nonnegative")
+    check = not args.offline and snapshot.gh("auth", "status") is not None
+    return snapshot.orient(
+        items,
+        events,
+        datetime.now(timezone.utc),
+        args.events,
+        check,
+        directory / "ledger.db",
+    )
+
+
+def show(result):
+    if not isinstance(result, dict):
+        print(result)
+        return
+    for item in result["work_items"]:
+        snapshot.print_item(item)
+        for link in item["links"]:
+            print(f"  {link['kind']}: {link['target']}")
+    if "problems" in result:
+        print(
+            "Problems"
+            if result["pr_check"]
+            else "Problems (pull request states unchecked)"
+        )
+        for problem in result["problems"]:
+            print(f"#{problem['item']} {problem['detail']}")
+        print("Unclaimed commits of the last day")
+        for event in result["unclaimed_commits"]:
+            snapshot.print_event(event)
+    if "events" in result:
+        print("Events")
+        for event in result["events"]:
+            snapshot.print_event(event)
+
+
+if __name__ == "__main__":
+    parser = arguments()
+    args = parser.parse_args()
+    try:
+        result = run(args)
+        if args.json:
+            print(json.dumps(result, indent=2))
+        elif result is not None:
+            show(result)
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        sqlite3.Error,
+        subprocess.TimeoutExpired,
+    ) as exc:
+        parser.exit(1, f"planar: {exc}\n")

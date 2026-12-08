@@ -770,3 +770,9 @@ and publishes it by rename. Readers ingest published receipts into SQLite.
 They delete each receipt after its transaction commits. A unique repository
 and commit key permits retry after interruption and concurrent ingestion.
 The spec plugin does not load the capture code.
+
+The local CLI ingests captured commits before opening a work-item transaction.
+Work items, events and links retain their workspace identifiers. Import validates
+references and records its input digest in the same transaction as the data.
+An export reads the three tables in one transaction. The reader checks remote
+PR status after releasing the database transaction.
