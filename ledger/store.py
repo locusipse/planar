@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS edges (
     home TEXT NOT NULL, target INTEGER NOT NULL CHECK(target > 0),
     PRIMARY KEY(item,home,target)
 );
+CREATE TABLE IF NOT EXISTS parents (
+    item INTEGER PRIMARY KEY REFERENCES work_items(id), home TEXT NOT NULL,
+    target INTEGER NOT NULL CHECK(target > 0)
+);
 CREATE TABLE IF NOT EXISTS departures (
     item INTEGER PRIMARY KEY REFERENCES work_items(id), destination TEXT NOT NULL, packet TEXT NOT NULL
 );
@@ -107,7 +111,7 @@ def export_data(db):
     home = db.execute("SELECT value FROM settings WHERE key='home'").fetchone()
     if home:
         result["home"] = home[0]
-    for table in ("departures", "arrivals"):
+    for table in ("parents", "departures", "arrivals"):
         result[table] = [
             dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY item")
         ]
@@ -122,7 +126,7 @@ def import_data(db, source, retired=False):
             "a home backup requires restore after taking its previous writer offline"
         )
     payload = {table: data[table] for table in TABLES}
-    for table in ("claims", "edges", "departures", "arrivals"):
+    for table in ("claims", "edges", "parents", "departures", "arrivals"):
         if table in data:
             payload[table] = data[table]
     digest = hashlib.sha256(

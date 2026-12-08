@@ -50,6 +50,14 @@ share a SQLite transaction. The holder name identifies a cooperating writer
 within a private ledger. File access determines who may operate that ledger.
 Exports include claim generations and dependency edges.
 
+### Parts of a work item
+
+A work item can be a milestone, a task or a smaller unit selected by its
+writer. Use `part-of ID --parent PARENT` to group it under another item.
+Use `--home UUID` for an external parent, or `part-of ID --clear` to remove
+the relation. The part keeps its own claim. Orientation, history and exports
+include its parent. Transferring the part carries a reference to its parent.
+
 ### Dependencies
 
 Use `blocked-by ID TARGET` to declare a prerequisite. `dependencies ID`
