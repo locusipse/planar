@@ -1,18 +1,23 @@
 const std = @import("std");
 const capture = @import("capture.zig");
 const Db = @import("sqlite.zig").Db;
+const work = @import("work.zig");
 const Dir = std.Io.Dir;
 const eq = std.mem.eql;
 const usage =
     \\planar (--directory DIR | --database FILE) [--json] COMMAND
     \\  orient [--offline] [--events N]   local work, problems and recent history
     \\  list [--all] | history [--item ID | --unattached] [--search TEXT]
+    \\  new | update | link | event | home | claim | renew | release | complete
+    \\  dependencies | blocked-by | part-of | record-commit | attach | attribute
     \\  export [--out FILE]
     \\  setup-hooks --repo PATH [--dry-run]
     \\  capture-head                      publish a commit receipt from Git
     \\
 ;
 const Options = struct {
+    work_cmd: ?work.Command = null,
+    work_argv: []const [:0]const u8 = &.{},
     directory: ?[]const u8 = null,
     database: ?[]const u8 = null,
     command: []const u8 = "",
@@ -82,6 +87,14 @@ const Options = struct {
                 } else return error.Usage;
                 continue;
             }
+            if (o.command.len == 0) {
+                if (std.meta.stringToEnum(work.Command, arg)) |cmd| {
+                    o.command = arg;
+                    o.work_cmd = cmd;
+                    o.work_argv = argv[i + 1 ..];
+                    break;
+                }
+            }
             if (o.command.len > 0 or !(eq(u8, arg, "list") or eq(u8, arg, "history") or eq(u8, arg, "export") or eq(u8, arg, "orient") or eq(u8, arg, "setup-hooks") or eq(u8, arg, "capture-head"))) return error.Usage;
             o.command = arg;
         }
@@ -119,7 +132,13 @@ fn run(init: std.process.Init) !void {
     if (args.len == 2 and eq(u8, args[1], "--help")) return out.writeStreamingAll(c.io, usage);
     if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.2\n");
     const o = try Options.parse(args[1..]);
+    var mutation = if (o.work_cmd) |cmd| try work.parse(c.a, cmd, o.work_argv) else null;
     const cwd = try std.process.currentPathAlloc(c.io, c.a);
+    if (o.work_cmd == .@"record-commit") {
+        const m = &mutation.?;
+        m.repo = try canonical(c, try std.fs.path.resolve(c.a, &.{ cwd, m.repo.? }));
+        m.subject = m.subject[0 .. std.mem.indexOfAny(u8, m.subject, "\r\n") orelse m.subject.len];
+    }
     const requested = if (o.directory) |dir| try std.fs.path.resolve(c.a, &.{ cwd, dir, "ledger.db" }) else try std.fs.path.resolve(c.a, &.{ cwd, o.database.? });
     const file = try canonical(c, requested);
     const parent = std.fs.path.dirname(file) orelse return error.Usage;
@@ -136,7 +155,20 @@ fn run(init: std.process.Init) !void {
     try Dir.cwd().createDirPath(c.io, parent);
     const db = try openLedger(c, try c.a.dupeSentinel(u8, file, 0));
     defer db.close();
-    try capture.drain(c, db, pending);
+    try capture.drain(c, db, pending, mutation != null);
+    if (o.work_cmd) |cmd| {
+        const result = try work.execute(c, db, cmd, mutation.?);
+        try db.exec("COMMIT");
+        if (!o.json and eq(u8, result, "null")) return;
+        const value = (try std.json.parseFromSlice(std.json.Value, c.a, result, .{})).value;
+        const rendered = if (o.json) result else switch (value) {
+            .string => value.string,
+            .object => try std.json.Stringify.valueAlloc(c.a, value, .{ .whitespace = .indent_2 }),
+            else => result,
+        };
+        try out.writeStreamingAll(c.io, rendered);
+        return out.writeStreamingAll(c.io, "\n");
+    }
     const queries = @import("queries.zig");
     if (eq(u8, o.command, "export")) {
         const stamp = try db.scalar(c.a, "SELECT strftime('%Y-%m-%dT%H-%M-%SZ','now')", &.{});

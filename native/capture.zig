@@ -36,7 +36,7 @@ pub fn publish(c: Context, path: []const u8) !void {
     try file.link(c.io);
 }
 const Receipt = struct { repo: []const u8, commit_hash: []const u8, branch: ?[]const u8, summary: []const u8, time: []const u8 };
-pub fn drain(c: Context, db: Db, path: []const u8) !void {
+pub fn drain(c: Context, db: Db, path: []const u8, writing: bool) !void {
     var dir = try Dir.cwd().createDirPathOpen(c.io, path, .{ .open_options = .{ .iterate = true } });
     defer dir.close(c.io);
     var names: std.ArrayList([]const u8) = .empty;
@@ -64,5 +64,5 @@ pub fn drain(c: Context, db: Db, path: []const u8) !void {
         error.FileNotFound => {},
         else => return err,
     };
-    try db.exec("BEGIN");
+    try db.exec(if (writing) "BEGIN IMMEDIATE" else "BEGIN");
 }

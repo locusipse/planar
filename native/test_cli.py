@@ -1,4 +1,5 @@
 """Verify the executable at its public interface against the Python ledger."""
+from contextlib import closing
 from pathlib import Path
 import json
 import sqlite3
@@ -50,14 +51,14 @@ class NativeLedger(unittest.TestCase):
         self.assertFalse(hook.exists())
         self.cli("setup-hooks", "--repo", repo)
         self.cli("setup-hooks", "--repo", repo)
-        with sqlite3.connect(self.directory / "ledger.db") as db:
+        with closing(sqlite3.connect(self.directory / "ledger.db")) as db:
             db.execute("BEGIN IMMEDIATE")
             subprocess.run(["git", "-C", repo, "-c", "user.name=Test", "-c",
                             "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
                             "commit", "--allow-empty", "-qm", "capture 'Ω'"], check=True, timeout=10)
             receipt, = (self.directory / "pending").glob("*.json")
             payload = receipt.read_bytes()
-        with sqlite3.connect(self.directory / "ledger.db") as db:
+        with closing(sqlite3.connect(self.directory / "ledger.db")) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM events").fetchone()[0], 0)
         for _ in range(2):
             receipt.write_bytes(payload)
@@ -137,11 +138,96 @@ class NativeLedger(unittest.TestCase):
         ref("restore", dest, "--previous-home-offline")
         self.assertEqual(json.loads(ref("--json", "history").stdout)["work_items"][0]["claim"]["holder"], "worker")
 
+    def test_native_work_lifecycle_with_reference_writer(self):
+        def run(*args, program=BINARY):
+            return json.loads(self.cli("--json", *args, program=program).stdout)
+        self.assertEqual(run("new", "first", "--next", "start", "--repo", "alpha",
+                             "--repo", "alpha", "--pr", "https://example.org/1"), 1)
+        self.assertEqual(run("home"), run("home", program=REFERENCE))
+        lease = run("claim", "1", "--holder", "sam", "--seconds", "600", program=REFERENCE)
+        credentials = ("--holder", "sam", "--generation", str(lease["generation"]))
+        self.assertNotEqual(self.cli("update", "1", "--title", "stolen", check=False).returncode, 0)
+        self.assertNotEqual(self.cli("event", "stolen", "--item", "1", "--holder", "sam",
+                                     "--generation", "2", check=False).returncode, 0)
+        run("update", "1", "--title", "held", "--next", "", "--repo", "ß",
+            "--repo", "alpha", "--pr", "https://example.org/2", *credentials)
+        run("link", "1", "spec.md", "--kind", "doc", *credentials)
+        run("link", "1", "spec.md", "--kind", "doc", *credentials)
+        run("event", "observation", "--item", "1", "--actor", "sam", *credentials)
+        run("renew", "1", "--seconds", "3600", *credentials)
+        self.assertNotEqual(self.cli("update", "1", "--status", "done", *credentials,
+                                     check=False).returncode, 0)
+        run("release", "1", "--note", "next person", *credentials)
+        lease = run("claim", "1", "--holder", "lee")
+        self.assertEqual(lease["generation"], 2)
+        self.assertNotEqual(self.cli("complete", "1", *credentials, check=False).returncode, 0)
+        run("complete", "1", "--holder", "lee", "--generation", "2", "--note", "shipped",
+            program=REFERENCE)
+        item, = run("list", "--all", program=REFERENCE)["work_items"]
+        self.assertEqual((item["status"], item["next_step"], item["title"]), ("done", "shipped", "held"))
+        self.assertEqual(item["repos"], ["alpha", "ß"])
+        self.assertEqual(len(item["links"]), 3)
+        self.assertEqual(run("history"), run("history", program=REFERENCE))
+
+    def test_concurrent_and_departed_claims(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.cli("new", "bounded", "--next", "work")
+        with ThreadPoolExecutor(4) as pool:
+            results = list(pool.map(lambda i: self.cli("claim", "1", "--holder", str(i),
+                                                       check=False), range(4)))
+        self.assertEqual(sum(r.returncode == 0 for r in results), 1)
+        self.cli("new", "send", "--next", "handoff")
+        self.cli("transfer", "2", "--to", "22222222-2222-4222-8222-222222222222",
+                 "--out", self.root / "packet", program=REFERENCE)
+        for args in (("claim", "2", "--holder", "old"), ("update", "2", "--next", "old"),
+                     ("link", "2", "stale"), ("event", "stale", "--item", "2")):
+            self.assertNotEqual(self.cli(*args, check=False).returncode, 0)
+
+    def test_graph_cycles_and_external_references(self):
+        for name in ("one", "two", "three"):
+            self.cli("new", name, "--next", "work")
+        def run(*args):
+            return json.loads(self.cli("--json", *args).stdout)
+        run("blocked-by", "3", "5", "--home", "elsewhere")
+        run("blocked-by", "2", "3")
+        result = run("blocked-by", "1", "2")
+        self.assertEqual(result, [{"home": "", "target": 2}, {"home": "", "target": 3},
+                                  {"home": "elsewhere", "target": 5}])
+        self.assertEqual(result, json.loads(self.cli("--json", "dependencies", "1", program=REFERENCE).stdout))
+        self.assertNotEqual(self.cli("blocked-by", "3", "1", check=False).returncode, 0)
+        run("part-of", "2", "--parent", "1")
+        run("part-of", "3", "--parent", "2")
+        self.assertNotEqual(self.cli("part-of", "1", "--parent", "3", check=False).returncode, 0)
+        run("part-of", "2", "--clear")
+        self.assertNotIn("part_of", run("history", "--item", "2")["work_items"][0])
+
+    def test_attribution_respects_prior_item_claim(self):
+        repo = self.root / "repo"
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        subprocess.run(["git", "-C", repo, "-c", "user.name=Test", "-c",
+                        "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+                        "commit", "--allow-empty", "-qm", "receipt"], check=True)
+        sha = subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
+        self.cli("record-commit", "--repo", repo, "--commit", sha, "--subject", "first\nbody")
+        self.cli("record-commit", "--repo", repo, "--commit", sha, "--subject", "duplicate")
+        for name in ("first", "second"):
+            self.cli("new", name, "--next", "work")
+        self.assertEqual(self.cli("attribute", "1", "--repo", repo, "--actor", "worker",
+                                  "--next", "review").stdout.strip(), sha)
+        self.cli("claim", "1", "--holder", "guard")
+        self.assertNotEqual(self.cli("attach", "2", sha, "--repo", repo, check=False).returncode, 0)
+        self.cli("release", "1", "--holder", "guard", "--generation", "1")
+        self.assertEqual(self.cli("attach", "2", sha[:9], "--repo", repo).stdout.strip(), sha)
+        result = json.loads(self.cli("--json", "history", "--item", "2", program=REFERENCE).stdout)
+        event, = result["events"]
+        self.assertEqual((event["actor"], event["summary"]), ("worker", "first"))
+        self.assertEqual(result["work_items"][0]["repos"], [str(repo.resolve())])
+
     def test_foreign_and_future_databases_untouched(self):
         self.directory.mkdir()
         path = self.directory / "ledger.db"
         for stmt in ("CREATE TABLE foreign_data(x)", "PRAGMA user_version=99"):
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db:
                 db.execute(stmt)
             before = path.read_bytes()
             self.assertNotEqual(self.cli("orient", "--offline", check=False).returncode, 0)
