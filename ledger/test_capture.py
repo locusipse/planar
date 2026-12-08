@@ -1,6 +1,7 @@
 import concurrent.futures
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -41,6 +42,16 @@ class GitCaptureTest(unittest.TestCase):
         self.assertEqual(expected, row["commit_hash"])
         self.assertEqual("one observation", row["summary"])
         self.assertEqual([], list(queue.glob("*.json")))
+
+    def test_receipts_in_one_second_keep_observation_order(self):
+        self.store.mkdir()
+        queue = self.store / "pending"
+        queue.mkdir()
+        for n, sha in enumerate(("f"*40,"a"*40)):
+            row = dict(repo=str(self.repo), branch="main", commit_hash=sha,
+                       time="2026-12-08T00:00:00Z", summary=str(n))
+            (queue/f"{n}.json").write_text(json.dumps(row), encoding="utf-8")
+        self.assertEqual(["0","1"], [r["summary"] for r in capture.drain(self.store)])
 
     def test_existing_hooks_survive_setup(self):
         hook = self.repo / ".git/hooks/post-checkout"

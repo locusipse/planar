@@ -8,6 +8,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 
 
@@ -54,7 +55,7 @@ def enqueue(repo, directory=None):
                branch=branch or None, summary=git(repo, "show", "-s", "--format=%s", commit),
                time=datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"))
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=queue,
-                                     prefix="writing-", delete=False) as stream:
+                                     prefix=f"{time.time_ns():020}-", delete=False) as stream:
         json.dump(row, stream)
         stream.flush()
         os.fsync(stream.fileno())
@@ -83,7 +84,7 @@ def drain(directory, database=None):
             path.unlink(missing_ok=True)
         con.row_factory = sqlite3.Row
         return [dict(row) for row in con.execute(
-            "SELECT * FROM captured_commits ORDER BY time, repo, commit_hash")]
+            "SELECT * FROM captured_commits ORDER BY time, rowid")]
     finally:
         con.close()
 
