@@ -23,6 +23,7 @@ names the date and place its decision was first recorded.
 | [0008](0008-the-conductor-is-a-separate-plugin.md) | The conductor is a separate plugin | Accepted |
 | [0009](0009-one-run-per-project.md) | One run per project, without claims or leases | Accepted |
 | [0010](0010-live-evals-behind-a-gate.md) | Live evals run only behind authorization and an independent gate | Accepted |
+| [0011](0011-independent-work-ledger.md) | Independent work ledger | Proposed |
 
 ## Add or supersede a decision
 

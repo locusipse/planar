@@ -1,6 +1,6 @@
 # Planar spec
 
-This is the anchor of Planar's spec: what the plugin does, as built. It states
+This spec describes the work ledger and the spec plugin that ships alongside it. It states
 the behaviour in short and links the documents that hold the detail of one
 area. Those documents keep their names and stay in use; this one does not copy
 them. How Planar is put together is in [architecture.md](architecture.md), and
@@ -22,6 +22,17 @@ each ledger. The commands operate on one local SQLite database.
 | `setup-hooks --repo PATH [--dry-run]` | Enable or preview [durable commit capture](#commit-capture) for one repository. |
 | `attach ID COMMIT --repo PATH`, `attribute ID [COMMIT] --repo PATH --actor NAME [--next STEP]` | Associate a recorded commit with work. Attribution also records its author and can set a next step in the same transaction. Omitting the commit selects the repository’s latest unclaimed one. |
 | `export [--out FILE]` | Write a full workspace-compatible JSON snapshot with a dated default filename. |
+
+### Using an existing workspace database
+
+Use `--database FILE` in place of `--directory DIR` to open a workspace v1
+database in place. Quiesce legacy writers and retain a backup before
+cutover. The first Planar transaction upgrades the database atomically,
+preserving work item, event and link IDs. The old v1 CLI refuses the upgraded
+database. New invocations must use Planar or the workspace compatibility
+launcher. For integrations that already know a commit's immutable ID,
+`record-commit --repo PATH --commit HASH --branch BRANCH --subject SUBJECT`
+records it idempotently.
 
 ### Claiming work
 
@@ -367,14 +378,3 @@ those IDs.
 This spec, [architecture.md](architecture.md) and [methodology.md](methodology.md)
 describe the system as it is. A change to what Planar does is not finished
 until they say the same thing.
-
-### Using an existing workspace database
-
-Use `--database FILE` in place of `--directory DIR` to open a workspace v1
-database in place. Quiesce legacy writers and retain a backup before
-cutover. The first Planar transaction upgrades the database atomically,
-preserving work item, event and link IDs. The old v1 CLI refuses the upgraded
-database. New invocations must use Planar or the workspace compatibility
-launcher. For integrations that already know a commit's immutable ID,
-`record-commit --repo PATH --commit HASH --branch BRANCH --subject SUBJECT`
-records it idempotently.

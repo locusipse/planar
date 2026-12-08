@@ -4,11 +4,11 @@ Guidance for coding agents working in this repository.
 
 ## What this repository is
 
-This is the component repository for the planned Planar work ledger. It
-currently ships Forma’s spec skills, agents and Markdown specs for Claude
-Code and Codex under the `planar` plugin name. This repository
-also holds the conductor plugin (`plugins/conductor/`). It has no engine binary, no
-database and no compiled workspace format.
+Planar ships a SQLite-backed work ledger in `ledger/`. Its standalone CLI
+tracks work across sessions and ledger homes. Run `make ledger-test` after
+changing the ledger. The same repository also ships Forma’s spec skills for
+Claude Code and Codex under the `planar` plugin name and the conductor plugin
+under `plugins/conductor/`.
 
 The earlier Planar, a command-line tool backed by SQLite, is archived
 read-only at [rdrsss/planar-archive](https://github.com/rdrsss/planar-archive).
@@ -34,7 +34,7 @@ Find the area you're touching and read that source of truth first.
 | What differs between Claude Code and Codex | [plugins/planar/references/hosts.md](plugins/planar/references/hosts.md) |
 | Skills, agents, manifests and the marketplace catalog | `plugins/planar/`, `plugins/conductor/`, [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json); style in [project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins) |
 | Evals: the harness, cases, measurements, gates | [docs/evals/README.md](docs/evals/README.md), then [evals/README.md](evals/README.md) |
-| Python in `evals/` | [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python) |
+| Python in `ledger/` and `evals/` | [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python) |
 | Formal models (TLA+) of routing, spec gates, task lifecycle | [docs/formal/README.md](docs/formal/README.md) |
 | Planar's working spec set, whose IDs the references cite | `~/.planar/projects/planar/`, outside the repository ([spec](docs/spec.md#where-the-working-specs-live)) |
 | Git, commits, PRs | [project-standards/general/git.md](https://github.com/locusipse/project-standards/tree/main/general) and [Commits](#commits) below |
@@ -50,6 +50,8 @@ Before starting work, check that inbox for items addressed to this
 repository. How it works: [the inbox pattern](https://github.com/locusipse/project-standards/blob/main/general/inbox.md).
 
 ## Repository layout
+
+- `ledger/` contains the standalone CLI, store, Git hook, migration reader and tests.
 
 - `plugins/planar/` is the installable Planar plugin root. Keep its manifests,
   skills, agents, references, profiles, workflows and examples inside it.
@@ -125,7 +127,7 @@ same project selection, explicit authorization and a matching existing review
 gate; preserve the gate and recovery checks. See the [evaluation guide](docs/evals/README.md)
 for the harness and measurements, and the [evaluation workspace](evals/README.md)
 for output roots, gate preparation and recovery. Keep secrets and ignored
-outputs out of commits and preserve the engine-free design.
+outputs out of commits and preserve the engine-free spec plugin.
 
 ## Commits
 

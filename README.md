@@ -78,6 +78,8 @@ together and how work is done with it.
 
 ## Development
 
+Run `make ledger-test` for the work ledger and Git hook integration.
+
 Run commands from the repository root or the worktree containing the Makefile.
 `make` defaults to `make help`. For local installation or removal, use
 `make install HOST=codex` or `make uninstall HOST=claude` (the generic targets
