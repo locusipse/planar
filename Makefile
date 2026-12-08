@@ -15,7 +15,7 @@ PLANAR_REPO_ROOT := $(CURDIR)
 export PLANAR_REPO_ROOT EVALS_OUTPUT_ROOT EVALS_PROJECT_DIR CASE AUTH_FILE REVIEW_FILE HOST
 
 help:
-	@printf '%s\n' 'Planar developer commands:' '  ledger-test   Test the standalone work ledger and its Git integration' '  install / uninstall HOST=codex|claude  Select one host' '  install-codex / uninstall-codex  Install/remove the local plugin in Codex' '  install-claude / uninstall-claude Install/remove the local plugin in Claude Code' '  evals-setup  Install locked evaluation dependencies' '  evals-test   Run adapter, case and experiment tests without a model' '  evals-evidence-test  Check explicitly selected retained evidence' '  evals-plan   Preflight CASE (default: fresh-interrupted-review)' '  evals-run    Execute reviewed CASE (requires AUTH_FILE and REVIEW_FILE)' '  evals-claude-token  Create the private Claude token file for AUTH_FILE (interactive)' '  evals        Run no-model evaluation tests'
+	@printf '%s\n' 'Planar developer commands:' '  zig-lint / sql-lint / sqlx-test  Check first-party Zig, SQL and migration interoperability' '  check-zig-latest  Compare compiler pin with upstream stable (online)' '  native / native-test  Build and verify the standalone Zig ledger' '  ledger-test   Test the standalone work ledger and its Git integration' '  install / uninstall HOST=codex|claude  Select one host' '  install-codex / uninstall-codex  Install/remove the local plugin in Codex' '  install-claude / uninstall-claude Install/remove the local plugin in Claude Code' '  evals-setup  Install locked evaluation dependencies' '  evals-test   Run adapter, case and experiment tests without a model' '  evals-evidence-test  Check explicitly selected retained evidence' '  evals-plan   Preflight CASE (default: fresh-interrupted-review)' '  evals-run    Execute reviewed CASE (requires AUTH_FILE and REVIEW_FILE)' '  evals-claude-token  Create the private Claude token file for AUTH_FILE (interactive)' '  evals        Run no-model evaluation tests'
 
 ledger-test:
 	python3 -m unittest discover -s ledger
@@ -57,3 +57,41 @@ evals-run:
 evals-claude-token:
 	@sh evals/scripts/claude-token.sh
 evals: evals-test
+
+# Native ledger. Set TARGET to a Zig target triple for a cross build.
+ZIG ?= zig
+ZLINT ?= zlint
+SQLFLUFF ?= sqlfluff
+ZIG_VERSION := $(shell cat .zig-version)
+TARGET ?= native
+NATIVE_OUT = zig-out/$(TARGET)
+NATIVE_FLAGS = -target $(TARGET) -O ReleaseSafe -lc
+.PHONY: native native-test check-zig
+check-zig:
+	@test "$$($(ZIG) version)" = "$(ZIG_VERSION)" || { echo 'Planar requires Zig $(ZIG_VERSION)' >&2; exit 1; }
+native: check-zig $(NATIVE_OUT)/planar
+$(NATIVE_OUT)/sqlite3.c: native/vendor/sqlite3.c.gz
+	@mkdir -p $(@D)
+	gzip -dc $< > $@.tmp && mv $@.tmp $@
+$(NATIVE_OUT)/sqlite3.o: $(NATIVE_OUT)/sqlite3.c | check-zig
+	$(ZIG) cc -target $(TARGET) -O2 -DSQLITE_OMIT_LOAD_EXTENSION -c $< -o $@
+$(NATIVE_OUT)/migration_catalog.zig: ledger/migrations.py ledger/sqlx.sql migrations/ $(wildcard migrations/*.sql)
+	@mkdir -p $(@D)
+	python3 ledger/migrations.py > $@.tmp && mv $@.tmp $@
+$(NATIVE_OUT)/planar: $(NATIVE_OUT)/migration_catalog.zig $(wildcard native/*.zig native/*.sql native/*.tsv native/*.sh) $(NATIVE_OUT)/sqlite3.o | check-zig
+	$(ZIG) build-exe $(NATIVE_OUT)/sqlite3.o $(NATIVE_FLAGS) --dep migration_catalog -Mroot=native/main.zig -Mmigration_catalog=$(NATIVE_OUT)/migration_catalog.zig -femit-bin=$@.tmp && mv $@.tmp $@
+.PHONY: zig-lint sql-lint check-zig-latest
+zig-lint: check-zig
+	$(ZIG) fmt --check native
+	$(ZLINT) --deny-warnings native
+sql-lint:
+	$(SQLFLUFF) lint migrations ledger/sqlx.sql native/export.sql
+	cat native/rows.sql native/orient.sql | $(SQLFLUFF) lint --stdin-filename native/orientation.sql -
+check-zig-latest: check-zig
+	python3 native/check_zig_release.py
+native-test: native zig-lint sql-lint
+	python3 native/test_cli.py $(NATIVE_OUT)/planar
+
+.PHONY: sqlx-test
+sqlx-test: native
+	sh native/test_sqlx.sh $(NATIVE_OUT)/planar

@@ -23,6 +23,40 @@ each ledger. The commands operate on one local SQLite database.
 | `attach ID COMMIT --repo PATH`, `attribute ID [COMMIT] --repo PATH --actor NAME [--next STEP]` | Associate a recorded commit with work. Attribution also records its author and can set a next step in the same transaction. Omitting the commit selects the repository’s latest unclaimed one. |
 | `export [--out FILE]` | Write a full workspace-compatible JSON snapshot with a dated default filename. |
 
+### Standalone executable
+
+Build with the latest stable Zig version pinned in [.zig-version](../.zig-version) using `make native`. The host artifact is
+`zig-out/native/planar`. For Linux ARM64 use
+`make native TARGET=aarch64-linux-musl` and copy
+`zig-out/aarch64-linux-musl/planar`. Each executable contains SQLite.
+Use `planar --version` to identify the build. For schema upgrades, reversals and
+SQLx compatibility, see [ledger migrations](../migrations/README.md).
+
+The native commands include `orient`, `list [--all]`, `history`, `export`,
+`setup-hooks` and `capture-head`. History accepts the item, unattached and
+literal search filters listed above. Exports use the workspace snapshot format.
+Orientation accepts `--offline`, `--events N`, and the global `--json`.
+Use a new private ledger directory, or a consistent copy of a marked v2
+ledger. The binary can also create and update items, link documents, append events,
+record and attribute commits, manage leases, set parent and dependency
+relationships, and read the home UUID. Use the same options shown in the
+local CLI sections below. Use the Python CLI for legacy migration, import,
+restore and authority transfer. Both implementations can ingest the same JSON receipts.
+
+Install the executable at a persistent path before installing the hook:
+
+```sh
+planar --directory "$ledger" setup-hooks --repo "$repo" --dry-run
+planar --directory "$ledger" setup-hooks --repo "$repo"
+planar --directory "$ledger" --json orient --offline
+```
+
+Setup installs a post-commit hook containing the absolute binary and ledger
+paths. It preserves existing hook configuration and rejects a conflicting
+post-commit hook. A commit publishes a receipt even while the database is
+locked. Orientation ingests it idempotently. Git is required for capture;
+online PR checks use an authenticated gh executable when available.
+
 ### Using an existing workspace database
 
 Use `--database FILE` in place of `--directory DIR` to open a workspace v1

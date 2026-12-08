@@ -1,0 +1,41 @@
+name: Ledger verification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ledger.yml'
+      - '.zig-version'
+      - '.sqlfluff'
+      - 'ledger/**'
+      - 'migrations/**'
+      - 'native/**'
+      - 'Makefile'
+  schedule:
+    - cron: '18 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Compare the pinned compiler with upstream stable
+        run: python3 native/check_zig_release.py
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        if: github.event_name != 'schedule'
+        with:
+          version: latest
+      - name: Install verification tools
+        if: github.event_name != 'schedule'
+        run: |
+          curl -fsSL --retry 3 https://github.com/DonIsaac/zlint/releases/download/v0.10.0/zlint-linux-x86_64 -o "$RUNNER_TEMP/zlint"
+          echo "0b331646d5e40bec3cfcb0694c5da0b13b9de8b10af12937a777ab3144b70b65  $RUNNER_TEMP/zlint" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/zlint"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          pipx install sqlfluff==4.4.0
+          cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features sqlite
+      - name: Lint and verify both ledger implementations
+        if: github.event_name != 'schedule'
+        run: make native-test ledger-test sqlx-test

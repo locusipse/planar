@@ -21,3 +21,6 @@ htmlcov/
 /evals/jobs/
 /evals/results/
 /evals/.cache/
+
+/zig-out/
+/.zig-cache/
