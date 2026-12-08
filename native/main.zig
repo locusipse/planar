@@ -10,7 +10,7 @@ const usage =
     \\  list [--all] | history [--item ID | --unattached] [--search TEXT]
     \\  new | update | link | event | home | claim | renew | release | complete
     \\  dependencies | blocked-by | part-of | record-commit | attach | attribute
-    \\  export [--out FILE]
+    \\  export [--out FILE] | migrate up | migrate down
     \\  setup-hooks --repo PATH [--dry-run]
     \\  capture-head                      publish a commit receipt from Git
     \\
@@ -29,6 +29,7 @@ const Options = struct {
     item: ?[]const u8 = null,
     search: ?[]const u8 = null,
     destination: ?[]const u8 = null,
+    migrate_down: bool = false,
     dry: bool = false,
     offline: bool = false,
     fn parse(argv: []const [:0]const u8) !Options {
@@ -87,6 +88,13 @@ const Options = struct {
                 } else return error.Usage;
                 continue;
             }
+            if (o.command.len == 0 and eq(u8, arg, "migrate")) {
+                if (i + 2 != argv.len) return error.Usage;
+                o.command = arg;
+                o.migrate_down = eq(u8, argv[i + 1], "down");
+                if (!o.migrate_down and !eq(u8, argv[i + 1], "up")) return error.Usage;
+                break;
+            }
             if (o.command.len == 0) {
                 if (std.meta.stringToEnum(work.Command, arg)) |cmd| {
                     o.command = arg;
@@ -103,7 +111,7 @@ const Options = struct {
         return o;
     }
 };
-fn openLedger(c: capture.Context, path: [:0]const u8) !Db {
+fn openLedger(c: capture.Context, path: [:0]const u8, down: bool) !Db {
     const db = try Db.open(path);
     errdefer db.close();
     try db.exec("PRAGMA foreign_keys=ON; BEGIN IMMEDIATE");
@@ -112,10 +120,8 @@ fn openLedger(c: capture.Context, path: [:0]const u8) !Db {
     if (eq(u8, ver, "0") and eq(u8, marker, "0")) {
         const tables = try db.scalar(c.a, "SELECT count(*) FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'", &.{});
         if (!eq(u8, tables, "0")) return error.UnrecognizedLedger;
-        try db.exec(@embedFile("schema"));
-        try db.exec("PRAGMA application_id=0x504C4E52; PRAGMA user_version=2");
     } else if (!eq(u8, ver, "2") or !eq(u8, marker, "1347178066")) return error.UnsupportedLedger;
-    try db.exec("CREATE TABLE IF NOT EXISTS captured_commits(repo TEXT NOT NULL,commit_hash TEXT NOT NULL,branch TEXT,summary TEXT NOT NULL,time TEXT NOT NULL,PRIMARY KEY(repo,commit_hash))");
+    try @import("migrations.zig").run(c, db, down);
     return db;
 }
 // Resolve symlinked parents even when the final database has not been created.
@@ -130,7 +136,7 @@ fn run(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(c.a);
     const out = std.Io.File.stdout();
     if (args.len == 2 and eq(u8, args[1], "--help")) return out.writeStreamingAll(c.io, usage);
-    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.2\n");
+    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.3\n");
     const o = try Options.parse(args[1..]);
     var mutation = if (o.work_cmd) |cmd| try work.parse(c.a, cmd, o.work_argv) else null;
     const cwd = try std.process.currentPathAlloc(c.io, c.a);
@@ -153,8 +159,12 @@ fn run(init: std.process.Init) !void {
     }
     if (eq(u8, o.command, "capture-head")) return capture.publish(c, pending);
     try Dir.cwd().createDirPath(c.io, parent);
-    const db = try openLedger(c, try c.a.dupeSentinel(u8, file, 0));
+    const db = try openLedger(c, try c.a.dupeSentinel(u8, file, 0), o.migrate_down);
     defer db.close();
+    if (eq(u8, o.command, "migrate")) {
+        try db.exec("COMMIT");
+        return;
+    }
     try capture.drain(c, db, pending, mutation != null);
     if (o.work_cmd) |cmd| {
         const result = try work.execute(c, db, cmd, mutation.?);
@@ -197,8 +207,8 @@ extern fn umask(mode: std.posix.mode_t) std.posix.mode_t;
 pub fn main(init: std.process.Init) void {
     _ = umask(0o077);
     run(init) catch |err| {
-        std.debug.print("planar: {s}\n", .{@errorName(err)});
-        if (err == error.Usage) std.debug.print("{s}", .{usage});
+        std.log.err("planar: {s}", .{@errorName(err)});
+        if (err == error.Usage) std.Io.File.stderr().writeStreamingAll(init.io, usage) catch std.process.exit(2);
         std.process.exit(if (err == error.Usage) 2 else 1);
     };
 }

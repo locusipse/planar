@@ -223,6 +223,34 @@ class NativeLedger(unittest.TestCase):
         self.assertEqual((event["actor"], event["summary"]), ("worker", "first"))
         self.assertEqual(result["work_items"][0]["repos"], [str(repo.resolve())])
 
+    def test_embedded_migrations_interoperate_and_refuse_drift(self):
+        self.cli("new", "preserve", "--next", "resume", program=REFERENCE)
+        path = self.directory / "ledger.db"
+        # Simulate the marked v2 database in use before there was a migration catalog.
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("DROP TABLE _sqlx_migrations")
+            db.commit()
+        self.cli("migrate", "up")
+        self.cli("migrate", "up")
+        with closing(sqlite3.connect(path)) as db:
+            rows = db.execute("SELECT version,typeof(checksum),length(checksum) "
+                              "FROM _sqlx_migrations ORDER BY version").fetchall()
+            self.assertEqual(rows, [(1, "blob", 48), (2, "blob", 48)])
+        self.cli("migrate", "down")
+        with closing(sqlite3.connect(path)) as db:
+            self.assertFalse(db.execute("SELECT name FROM sqlite_schema WHERE name='claims'").fetchone())
+            self.assertEqual(db.execute("SELECT title FROM work_items").fetchone(), ("preserve",))
+        self.cli("list", program=REFERENCE)
+        with closing(sqlite3.connect(path)) as db:
+            self.assertTrue(db.execute("SELECT name FROM sqlite_schema WHERE name='claims'").fetchone())
+            db.execute("UPDATE _sqlx_migrations SET checksum=x'00' WHERE version=1")
+            db.commit()
+        for executable in (REFERENCE, BINARY):
+            self.assertNotEqual(self.cli("list", program=executable, check=False).returncode, 0)
+        self.assertNotEqual(self.cli("migrate", "down", check=False).returncode, 0)
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (2,))
+
     def test_foreign_and_future_databases_untouched(self):
         self.directory.mkdir()
         path = self.directory / "ledger.db"

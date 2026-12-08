@@ -2,18 +2,16 @@
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from pathlib import Path
 import hashlib
 import json
 import sqlite3
 
-from database import APPLICATION_ID, check
+import migrations
 
 import capture
 import snapshot
 
 
-SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 TABLES = ("work_items", "events", "links")
 
 
@@ -29,26 +27,7 @@ def transaction(directory, database=None):
     try:
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN IMMEDIATE")
-        version = check(db)
-        # A workspace v1 database used a partial commit index and restricted
-        # actors to three harness identities. Preserve IDs and rows while
-        # allowing named lease holders to append events.
-        legacy = db.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='index' AND name='events_commit'"
-        ).fetchone()
-        if version == 1 and legacy:
-            db.execute("ALTER TABLE events RENAME TO old_workspace_events")
-        for statement in SCHEMA.split(";"):
-            if statement.strip():
-                db.execute(statement)
-        if version == 1 and legacy:
-            columns = "id,time,repo,branch,commit_hash,actor,summary,work_item_id"
-            db.execute(
-                f"INSERT INTO events({columns}) SELECT {columns} FROM old_workspace_events"
-            )
-            db.execute("DROP TABLE old_workspace_events")
-        db.execute(f"PRAGMA application_id={APPLICATION_ID}")
-        db.execute("PRAGMA user_version=2")
+        migrations.apply(db)
         yield db
         db.commit()
     finally:

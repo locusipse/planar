@@ -20,7 +20,7 @@ Planar integration or cross-host handoff. No engine or shipped runner is
 added for this support.
 
 The Zig executable in `native/` links the vendored SQLite amalgamation,
-embeds the ledger schema from `ledger/schema.sql` and renders orientation
+embeds the numbered up and down SQL scripts from [migrations/](../migrations/README.md) and renders orientation
 from one database snapshot. The receipt publisher syncs a temporary file
 before publishing it in the pending directory. The reader acknowledges
 receipts after committing the corresponding database rows. See

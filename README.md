@@ -9,7 +9,7 @@ ledger/planar --directory ./work-ledger orient
 ledger/planar --directory ./work-ledger history --search handoff
 ```
 
-For a standalone executable, build with Zig 0.17.1 and run
+For a standalone executable, build with the compiler in [.zig-version](.zig-version) and run
 
 ```sh
 make native

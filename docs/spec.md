@@ -25,11 +25,12 @@ each ledger. The commands operate on one local SQLite database.
 
 ### Standalone executable
 
-Build with Zig 0.17.1 using `make native`. The host artifact is
+Build with the latest stable Zig version pinned in [.zig-version](../.zig-version) using `make native`. The host artifact is
 `zig-out/native/planar`. For Linux ARM64 use
 `make native TARGET=aarch64-linux-musl` and copy
 `zig-out/aarch64-linux-musl/planar`. Each executable contains SQLite.
-Use `planar --version` to identify the build.
+Use `planar --version` to identify the build. For schema upgrades, reversals and
+SQLx compatibility, see [ledger migrations](../migrations/README.md).
 
 The native commands include `orient`, `list [--all]`, `history`, `export`,
 `setup-hooks` and `capture-head`. History accepts the item, unattached and

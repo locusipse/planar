@@ -29,7 +29,7 @@ pub const Db = struct {
     }
     fn check(db: Db, code: c_int) !void {
         if (code != 0) {
-            std.debug.print("planar: {s}\n", .{sqlite3_errmsg(db.raw)});
+            std.log.err("planar: {s}", .{sqlite3_errmsg(db.raw)});
             return error.Database;
         }
     }
