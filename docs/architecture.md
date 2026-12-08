@@ -19,7 +19,7 @@ native collaboration probes establish separate primitives, not a complete
 Planar integration or cross-host handoff. No engine or shipped runner is
 added for this support.
 
-## Spec plugin architecture
+## The short version
 
 Planar packages the same Markdown core for Claude Code and the serial minimal
 Codex loop. The plugin has five kinds of parts:
