@@ -94,6 +94,7 @@ def arguments():
     record.add_argument("--branch", default="")
     record.add_argument("--subject", default="")
     cmd.add_parser("home")
+    cmd.add_parser("capture-head")
     send = cmd.add_parser("transfer")
     send.add_argument("item", type=int)
     send.add_argument("--to", required=True)
@@ -159,6 +160,9 @@ def run(args):
     )
     database.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cmd = args.command
+    if cmd == "capture-head":
+        capture.enqueue(Path.cwd(), directory)
+        return
     if cmd == "setup-hooks":
         if database.name != "ledger.db":
             raise ValueError(
