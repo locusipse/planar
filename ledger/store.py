@@ -26,6 +26,16 @@ CREATE TABLE IF NOT EXISTS links (
     id INTEGER PRIMARY KEY, work_item_id INTEGER NOT NULL REFERENCES work_items(id),
     kind TEXT NOT NULL, target TEXT NOT NULL, added TEXT NOT NULL, UNIQUE(work_item_id,target)
 );
+
+CREATE TABLE IF NOT EXISTS claims (
+    item INTEGER PRIMARY KEY REFERENCES work_items(id), generation INTEGER NOT NULL,
+    holder TEXT, expires TEXT
+);
+CREATE TABLE IF NOT EXISTS edges (
+    item INTEGER NOT NULL REFERENCES work_items(id),
+    home TEXT NOT NULL, target INTEGER NOT NULL CHECK(target > 0),
+    PRIMARY KEY(item,home,target)
+);
 """
 TABLES = ("work_items", "events", "links")
 
@@ -66,6 +76,12 @@ def export_data(db):
         result[table] = [
             dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY id")
         ]
+    result["claims"] = [
+        dict(r) for r in db.execute("SELECT * FROM claims ORDER BY item")
+    ]
+    result["edges"] = [
+        dict(r) for r in db.execute("SELECT * FROM edges ORDER BY item,home,target")
+    ]
     return result
 
 
@@ -73,6 +89,9 @@ def import_data(db, source):
     data = json.loads(source.read_bytes())
     snapshot.decode_snapshot(data)
     payload = {table: data[table] for table in TABLES}
+    for table in ("claims", "edges"):
+        if table in data:
+            payload[table] = data[table]
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     prior = db.execute(
         "SELECT value FROM settings WHERE key='workspace_import'"
@@ -161,6 +180,11 @@ def attribute(db, ident, repo, commit, actor, step):
         ).fetchone()
     if row is None:
         raise ValueError("no matching recorded commit")
+    if row["work_item_id"] not in (None, ident):
+        # Moving the observation also writes its previous item's history.
+        from ownership import guard
+
+        guard(db, row["work_item_id"], None, None, now())
     change_item(db, ident, None, None, step, [repo], [])
     db.execute(
         "UPDATE events SET work_item_id=?,actor=? WHERE id=?",

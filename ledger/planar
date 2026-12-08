@@ -10,6 +10,7 @@ import sqlite3
 import subprocess
 import tempfile
 
+import ownership
 import capture
 import snapshot
 import store
@@ -65,6 +66,23 @@ def arguments():
     setup = cmd.add_parser("setup-hooks")
     setup.add_argument("--repo", type=Path, required=True)
     setup.add_argument("--dry-run", action="store_true")
+    for name in ("claim", "renew", "release", "complete"):
+        sub = cmd.add_parser(name)
+        sub.add_argument("item", type=int)
+        sub.add_argument("--holder", required=True)
+        if name != "claim":
+            sub.add_argument("--generation", type=int, required=True)
+            sub.add_argument("--note")
+        if name in ("claim", "renew"):
+            sub.add_argument("--seconds", type=int, default=900)
+    edge = cmd.add_parser("blocked-by")
+    edge.add_argument("item", type=int)
+    edge.add_argument("target", type=int)
+    edge.add_argument("--home", default="", help="external home ledger reference")
+    cmd.add_parser("dependencies").add_argument("item", type=int)
+    for name in ("update", "link", "event", "attach", "attribute", "blocked-by"):
+        cmd.choices[name].add_argument("--holder")
+        cmd.choices[name].add_argument("--generation", type=int)
     return parser
 
 
@@ -117,8 +135,30 @@ def run(args):
         if cmd == "import":
             store.import_data(db, args.source)
         store.ingest(db, commits)
+        if cmd in ("claim", "renew", "release", "complete"):
+            return ownership.transition(db, args)
+        if cmd in ("update", "link", "event", "attach", "attribute", "blocked-by"):
+            ownership.guard(db, args.item, args.holder, args.generation, store.now())
+        if cmd == "update" and args.status == "done" and args.holder is not None:
+            raise ValueError("use complete to finish a held item")
+        if cmd == "blocked-by":
+            return ownership.edge(db, args)
+        if cmd == "dependencies":
+            return ownership.dependencies(db, args.item)
         if cmd in ("orient", "history", "list", "export"):
             data = store.export_data(db)
+            claims = {
+                r["item"]: dict(r)
+                for r in db.execute(
+                    "SELECT * FROM claims WHERE holder IS NOT NULL AND expires>?",
+                    (store.now(),),
+                )
+            }
+            edges = {}
+            for r in db.execute("SELECT * FROM edges ORDER BY home,target"):
+                edges.setdefault(r["item"], []).append(
+                    dict(home=r["home"], target=r["target"])
+                )
         elif cmd in ("new", "update"):
             return store.change_item(
                 db,
@@ -166,6 +206,11 @@ def run(args):
     if cmd not in ("orient", "history", "list"):
         return
     items, events = snapshot.decode_snapshot(data)
+    for ident, record in items.items():
+        if ident in claims:
+            record["claim"] = claims[ident]
+        if ident in edges:
+            record["blocked_by"] = edges[ident]
     if cmd == "history":
         return history_view(items, events, args)
     if cmd == "list":
@@ -191,8 +236,17 @@ def show(result):
     if not isinstance(result, dict):
         print(result)
         return
+    if "work_items" not in result:
+        print(json.dumps(result, indent=2))
+        return
     for item in result["work_items"]:
         snapshot.print_item(item)
+        if "claim" in item:
+            print(
+                f"  Held by {item['claim']['holder']} until {item['claim']['expires']}"
+            )
+        for ref in item.get("blocked_by", []):
+            print(f"  Blocked by {ref['home']}#{ref['target']}")
         for link in item["links"]:
             print(f"  {link['kind']}: {link['target']}")
     if "problems" in result:
