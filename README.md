@@ -9,6 +9,16 @@ ledger/planar --directory ./work-ledger orient
 ledger/planar --directory ./work-ledger history --search handoff
 ```
 
+For a standalone executable, build with Zig 0.17.1 and run
+
+```sh
+make native
+zig-out/native/planar --directory ./work-ledger orient --offline
+```
+
+Copy the resulting `planar` file to the target machine. The native commands
+cover orientation and Git capture. See the [standalone CLI](docs/spec.md#standalone-executable).
+
 Choose a private directory outside a tracked working tree. A new ledger can
 also start empty. See the [local CLI](docs/spec.md#local-work-ledger) for
 writes, commit attribution, exports and the read-only snapshot reader.
