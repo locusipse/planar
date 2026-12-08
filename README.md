@@ -14,8 +14,7 @@ also start empty. See the [local CLI](docs/spec.md#local-work-ledger) for
 writes, commit attribution, exports and the read-only snapshot reader.
 
 This repository currently ships the spec-writing plugin for Claude Code and
-Codex under the name `planar`. Its spec shapes belong to Forma and will move
-to Forma’s own repository. The installation instructions below apply to the
+Codex under the name `planar`. Forma now maintains the standalone spec shapes in its own repository. The installation instructions below apply to the
 existing plugin.
 
 ## What Planar was
