@@ -6,7 +6,16 @@ area. Those documents keep their names and stay in use; this one does not copy
 them. How Planar is put together is in [architecture.md](architecture.md), and
 why a build choice was made is in the [ADRs](adr/README.md).
 
-## What Planar does
+## Workspace ledger snapshots
+
+The standalone reader in [ledger/snapshot.py](../ledger/snapshot.py) reads a
+version-one workspace export with Python 3.12 or newer. It reports current
+work with `orient` and lists all recorded work and events with `history`.
+Scope history with `--item ID` or `--unattached`. Orientation checks PR
+status through an authenticated GitHub CLI when available. Use `--offline`
+for a local-only view. Both commands leave the snapshot intact.
+
+## What the spec plugin does
 
 Planar is a plugin for Claude Code and Codex for long-running, spec-driven
 agent work. It moves the understanding of a piece of work out of one
