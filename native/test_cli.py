@@ -85,6 +85,58 @@ class NativeLedger(unittest.TestCase):
             self.assertEqual([e["summary"] for e in result["events"]], ["mixed publishers"])
             self.assertFalse(receipt.exists())
 
+    def test_query_parity_including_transferred_and_unattached(self):
+        def ref(*args):
+            return self.cli(*args, program=REFERENCE)
+        ref("new", "Straße", "--next", "Read")
+        ref("new", "Closed", "--next", "Stop", "--status", "done")
+        ref("new", "Move", "--next", "Send")
+        ref("link", "1", "docs/100%_literal", "--kind", "doc")
+        ref("event", "ΟΣ", "--item", "1")
+        ref("event", "unattached record")
+        ref("transfer", "3", "--to", "22222222-2222-4222-8222-222222222222",
+            "--out", self.root / "transfer.json")
+        for args in (("list",), ("list", "--all"), ("history",),
+                     ("history", "--item", "3"), ("history", "--unattached"),
+                     *(("history", "--search", term) for term in
+                       ("STRASSE", "ος", "100%_", "1", "work_item_id", "22", "missing"))):
+            for prefix in ((), ("--json",)):
+                with self.subTest(args=args, prefix=prefix):
+                    got = self.cli(*prefix, *args).stdout
+                    want = ref(*prefix, *args).stdout
+                    if prefix:
+                        self.assertEqual(json.loads(got), json.loads(want))
+                    else:
+                        self.assertEqual(got, want)
+        for args in (("history", "--item", "88"), ("history", "--item", "1", "--unattached")):
+            self.assertNotEqual(self.cli(*args, check=False).returncode, 0)
+
+    def test_export_and_reference_restore(self):
+        def ref(*args):
+            return self.cli(*args, program=REFERENCE)
+        ref("new", "work", "--next", "review", "--repo", "a")
+        ref("claim", "1", "--holder", "worker")
+        ref("event", "an observation")
+        reference = self.root / "reference.json"
+        ref("export", "--out", reference)
+        dest = self.root / "copy.json"
+        dest.write_text("previous")
+        self.assertEqual(json.loads(self.cli("--json", "export", "--out", dest).stdout), str(dest))
+        got, want = (json.loads(p.read_bytes()) for p in (dest, reference))
+        got.pop("exported")
+        want.pop("exported")
+        self.assertEqual(got, want)
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            path = self.directory / ("ledger.db" + suffix)
+            self.assertNotEqual(self.cli("export", "--out", path, check=False).returncode, 0)
+        alias = self.root / "alias"
+        alias.symlink_to(self.directory / "ledger.db")
+        self.assertNotEqual(self.cli("export", "--out", alias, check=False).returncode, 0)
+        self.assertTrue(alias.is_symlink())
+        self.directory = self.root / "restored"
+        ref("restore", dest, "--previous-home-offline")
+        self.assertEqual(json.loads(ref("--json", "history").stdout)["work_items"][0]["claim"]["holder"], "worker")
+
     def test_foreign_and_future_databases_untouched(self):
         self.directory.mkdir()
         path = self.directory / "ledger.db"

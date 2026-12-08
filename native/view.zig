@@ -40,16 +40,20 @@ pub fn show(c: Context, root: V) !void {
         for (item.object.get("repos").?.array.items) |repo| try print(c, "  Repository: {s}\n", .{repo.string});
         for (item.object.get("prs").?.array.items) |pr| try print(c, "  PR: {s}\n", .{pr.string});
         if (item.object.get("part_of")) |p| try print(c, "  Part of {s}#{d}\n", .{ text(p, "home"), p.object.get("target").?.integer });
+        if (item.object.get("transferred_to")) |dest| try print(c, "  Transferred to {s}\n", .{dest.string});
         if (item.object.get("claim")) |p| try print(c, "  Held by {s} until {s}\n", .{ text(p, "holder"), text(p, "expires") });
         if (item.object.get("blocked_by")) |arr| for (arr.array.items) |p| {
             try print(c, "  Blocked by {s}#{d}\n", .{ text(p, "home"), p.object.get("target").?.integer });
         };
         for (item.object.get("links").?.array.items) |p| try print(c, "  {s}: {s}\n", .{ text(p, "kind"), text(p, "target") });
     }
-    try print(c, "{s}\n", .{if (root.object.get("pr_check").?.bool) "Problems" else "Problems (pull request states unchecked)"});
-    for (root.object.get("problems").?.array.items) |p| try print(c, "#{d} {s}\n", .{ p.object.get("item").?.integer, text(p, "detail") });
-    try print(c, "Unclaimed commits of the last day\n", .{});
-    for (root.object.get("unclaimed_commits").?.array.items) |e| try event(c, e);
+    if (root.object.contains("problems")) {
+        try print(c, "{s}\n", .{if (root.object.get("pr_check").?.bool) "Problems" else "Problems (pull request states unchecked)"});
+        for (root.object.get("problems").?.array.items) |p| try print(c, "#{d} {s}\n", .{ p.object.get("item").?.integer, text(p, "detail") });
+        try print(c, "Unclaimed commits of the last day\n", .{});
+        for (root.object.get("unclaimed_commits").?.array.items) |e| try event(c, e);
+    }
+    if (!root.object.contains("events")) return;
     try print(c, "Events\n", .{});
     for (root.object.get("events").?.array.items) |e| try event(c, e);
 }

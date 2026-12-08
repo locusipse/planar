@@ -31,7 +31,9 @@ Build with Zig 0.17.1 using `make native`. The host artifact is
 `zig-out/aarch64-linux-musl/planar`. Each executable contains SQLite.
 Use `planar --version` to identify the build.
 
-The native commands are `orient`, `setup-hooks` and `capture-head`.
+The native commands include `orient`, `list [--all]`, `history`, `export`,
+`setup-hooks` and `capture-head`. History accepts the item, unattached and
+literal search filters listed above. Exports use the workspace snapshot format.
 Orientation accepts `--offline`, `--events N`, and the global `--json`.
 Use a new private ledger directory, or a consistent copy of a marked v2
 ledger. Legacy database migration, claims, edits and transfers remain in

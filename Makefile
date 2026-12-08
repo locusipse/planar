@@ -72,7 +72,7 @@ $(NATIVE_OUT)/sqlite3.c: native/vendor/sqlite3.c.gz
 	gzip -dc $< > $@.tmp && mv $@.tmp $@
 $(NATIVE_OUT)/sqlite3.o: $(NATIVE_OUT)/sqlite3.c | check-zig
 	$(ZIG) cc -target $(TARGET) -O2 -DSQLITE_OMIT_LOAD_EXTENSION -c $< -o $@
-$(NATIVE_OUT)/planar: ledger/schema.sql $(wildcard native/*.zig native/*.sql native/*.sh) $(NATIVE_OUT)/sqlite3.o | check-zig
+$(NATIVE_OUT)/planar: ledger/schema.sql $(wildcard native/*.zig native/*.sql native/*.tsv native/*.sh) $(NATIVE_OUT)/sqlite3.o | check-zig
 	$(ZIG) build-exe $(NATIVE_OUT)/sqlite3.o $(NATIVE_FLAGS) --dep schema -Mroot=native/main.zig -Mschema=ledger/schema.sql -femit-bin=$@.tmp && mv $@.tmp $@
 native-test: native
 	$(ZIG) fmt --check native/*.zig

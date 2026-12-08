@@ -6,6 +6,8 @@ const eq = std.mem.eql;
 const usage =
     \\planar (--directory DIR | --database FILE) [--json] COMMAND
     \\  orient [--offline] [--events N]   local work, problems and recent history
+    \\  list [--all] | history [--item ID | --unattached] [--search TEXT]
+    \\  export [--out FILE]
     \\  setup-hooks --repo PATH [--dry-run]
     \\  capture-head                      publish a commit receipt from Git
     \\
@@ -17,6 +19,11 @@ const Options = struct {
     json: bool = false,
     events: []const u8 = "10",
     repo: ?[]const u8 = null,
+    all: bool = false,
+    unattached: bool = false,
+    item: ?[]const u8 = null,
+    search: ?[]const u8 = null,
+    destination: ?[]const u8 = null,
     dry: bool = false,
     offline: bool = false,
     fn parse(argv: []const [:0]const u8) !Options {
@@ -26,6 +33,29 @@ const Options = struct {
             const arg = argv[i];
             if (eq(u8, arg, "--json")) {
                 o.json = true;
+                continue;
+            }
+            if (eq(u8, arg, "--all") and eq(u8, o.command, "list")) {
+                o.all = true;
+                continue;
+            }
+            if (eq(u8, arg, "--unattached") and eq(u8, o.command, "history")) {
+                o.unattached = true;
+                continue;
+            }
+            if (eq(u8, o.command, "history") and (eq(u8, arg, "--item") or eq(u8, arg, "--search"))) {
+                i += 1;
+                if (i >= argv.len) return error.Usage;
+                if (eq(u8, arg, "--search")) o.search = argv[i] else {
+                    _ = std.fmt.parseInt(i64, argv[i], 10) catch return error.Usage;
+                    o.item = argv[i];
+                }
+                continue;
+            }
+            if (eq(u8, arg, "--out") and eq(u8, o.command, "export")) {
+                i += 1;
+                if (i >= argv.len) return error.Usage;
+                o.destination = argv[i];
                 continue;
             }
             if (eq(u8, arg, "--offline") and eq(u8, o.command, "orient")) {
@@ -52,9 +82,10 @@ const Options = struct {
                 } else return error.Usage;
                 continue;
             }
-            if (o.command.len > 0 or !(eq(u8, arg, "orient") or eq(u8, arg, "setup-hooks") or eq(u8, arg, "capture-head"))) return error.Usage;
+            if (o.command.len > 0 or !(eq(u8, arg, "list") or eq(u8, arg, "history") or eq(u8, arg, "export") or eq(u8, arg, "orient") or eq(u8, arg, "setup-hooks") or eq(u8, arg, "capture-head"))) return error.Usage;
             o.command = arg;
         }
+        if (o.item != null and o.unattached) return error.Usage;
         if ((o.directory == null) == (o.database == null) or o.command.len == 0 or (eq(u8, o.command, "setup-hooks") and o.repo == null)) return error.Usage;
         return o;
     }
@@ -86,7 +117,7 @@ fn run(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(c.a);
     const out = std.Io.File.stdout();
     if (args.len == 2 and eq(u8, args[1], "--help")) return out.writeStreamingAll(c.io, usage);
-    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.1\n");
+    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.2\n");
     const o = try Options.parse(args[1..]);
     const cwd = try std.process.currentPathAlloc(c.io, c.a);
     const requested = if (o.directory) |dir| try std.fs.path.resolve(c.a, &.{ cwd, dir, "ledger.db" }) else try std.fs.path.resolve(c.a, &.{ cwd, o.database.? });
@@ -106,10 +137,25 @@ fn run(init: std.process.Init) !void {
     const db = try openLedger(c, try c.a.dupeSentinel(u8, file, 0));
     defer db.close();
     try capture.drain(c, db, pending);
-    const result = try db.scalar(c.a, @embedFile("orient.sql"), &.{ file, o.events });
+    const queries = @import("queries.zig");
+    if (eq(u8, o.command, "export")) {
+        const stamp = try db.scalar(c.a, "SELECT strftime('%Y-%m-%dT%H-%M-%SZ','now')", &.{});
+        const dest = o.destination orelse try std.fmt.allocPrint(c.a, "{s}/export-{s}.json", .{ dir, stamp });
+        const resolved = try canonical(c, try std.fs.path.resolve(c.a, &.{ cwd, dest }));
+        for ([_][]const u8{ "", "-wal", "-shm", "-journal" }) |suffix| {
+            if (eq(u8, resolved, try std.mem.concat(c.a, u8, &.{ file, suffix }))) return error.UnsafeExportDestination;
+        }
+        try queries.writeExport(c, db, dest);
+        const printed = if (o.json) try std.json.Stringify.valueAlloc(c.a, dest, .{}) else dest;
+        try out.writeStreamingAll(c.io, printed);
+        return out.writeStreamingAll(c.io, "\n");
+    }
+    const is_orient = eq(u8, o.command, "orient");
+    const result = if (!is_orient) try queries.read(c, db, o.command, o.all, o.item, o.unattached) else try db.scalar(c.a, @embedFile("rows.sql") ++ @embedFile("orient.sql"), &.{ file, o.events });
     try db.exec("COMMIT");
     var parsed = try std.json.parseFromSlice(std.json.Value, c.a, result, .{});
-    if (!o.offline) try @import("view.zig").checkPrs(c, &parsed.value);
+    if (o.search) |term| try queries.filter(c, &parsed.value, term);
+    if (is_orient and !o.offline) try @import("view.zig").checkPrs(c, &parsed.value);
     if (o.json) {
         try out.writeStreamingAll(c.io, try std.json.Stringify.valueAlloc(c.a, parsed.value, .{}));
         try out.writeStreamingAll(c.io, "\n");
