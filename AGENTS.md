@@ -6,7 +6,7 @@ Guidance for coding agents working in this repository.
 
 Planar ships a SQLite-backed work ledger in `ledger/`. Its standalone CLI
 tracks work across sessions and ledger homes. Run `make ledger-test` after
-changing the ledger. The same repository also ships Forma’s spec skills for
+changing the ledger. The same repository also ships the existing spec skills for
 Claude Code and Codex under the `planar` plugin name and the conductor plugin
 under `plugins/conductor/`.
 
