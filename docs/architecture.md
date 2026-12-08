@@ -776,3 +776,8 @@ Work items, events and links retain their workspace identifiers. Import validate
 references and records its input digest in the same transaction as the data.
 An export reads the three tables in one transaction. The reader checks remote
 PR status after releasing the database transaction.
+
+Claims and dependency edges live beside work items in SQLite. An immediate
+write transaction serializes the expiry check, generation change and event
+append. A recursive query traverses local dependencies and returns external
+references as leaves.

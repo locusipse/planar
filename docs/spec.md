@@ -23,6 +23,29 @@ each ledger. The commands operate on one local SQLite database.
 | `attach ID COMMIT --repo PATH`, `attribute ID [COMMIT] --repo PATH --actor NAME [--next STEP]` | Associate a recorded commit with work. Attribution also records its author and can set a next step in the same transaction. Omitting the commit selects the repository’s latest unclaimed one. |
 | `export [--out FILE]` | Write a full workspace-compatible JSON snapshot with a dated default filename. |
 
+### Claiming work
+
+Run `claim ID --holder NAME --seconds N` to take a lease. The result includes
+its generation and UTC expiry. People and harnesses use the same explicit
+lease duration (default 900 seconds). To renew, release or complete the work,
+supply the holder and generation. The latter three commands accept a handoff
+with `--note`. It becomes the next step and is recorded in history. Completing
+a claim marks the work item done. At expiry another writer can claim it and
+the generation advances.
+
+All changes to a held item require `--holder NAME --generation N`, including
+links, manual item events and commit attribution. Claim checks and writes
+share a SQLite transaction. The holder name identifies a cooperating writer
+within a private ledger. File access determines who may operate that ledger.
+Exports include claim generations and dependency edges.
+
+### Dependencies
+
+Use `blocked-by ID TARGET` to declare a prerequisite. `dependencies ID`
+returns direct and transitive dependencies. A local cycle is rejected.
+`blocked-by ID TARGET --home NAME` records a reference to another ledger
+without opening it. Each item can be claimed independently of its prerequisites.
+
 ## Workspace ledger snapshots
 
 The standalone reader in [ledger/snapshot.py](../ledger/snapshot.py) reads a
