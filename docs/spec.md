@@ -46,6 +46,35 @@ returns direct and transitive dependencies. A local cycle is rejected.
 `blocked-by ID TARGET --home NAME` records a reference to another ledger
 without opening it. Each item can be claimed independently of its prerequisites.
 
+### Moving authority between homes
+
+Use `home` to read a ledger’s UUID. Run the same CLI on each machine where
+work is held. Several authorized users of a host can invoke the CLI against
+the same directory through their existing authenticated host access.
+Keep the database on the machine that executes the CLI.
+
+1. Read the destination UUID. At the source, run
+   `transfer ID --to UUID --out packet.json`. Supply the holder and generation
+   for a held item. This freezes the source entry and writes a private packet
+   carrying that item's context. Its dependencies are references.
+2. Deliver that file to the destination using a trusted channel. Only accept
+   packets from trusted operators. There is no automatic publication or
+   network listener.
+3. Run `accept packet.json` at the destination. It returns the local item ID.
+   A repeated accept returns the same ID. The destination advances the
+   generation, and the item is available to claim there.
+
+If delivery fails, repeat the source command for the same destination to
+recover the packet. The old entry remains searchable in history. Returning
+work uses a new transfer and produces a new local ID at the original home.
+Always address a work item by its home and local ID.
+
+An export of an identified home carries its identity, departure records and
+accepted receipts. To recover it, take the previous writer offline and run
+`restore FILE --previous-home-offline` in a fresh directory. Keep the old
+home retired. For recovery after a transfer, use a backup that includes
+the transfer and reconcile newer handoffs before enabling writes.
+
 ## Workspace ledger snapshots
 
 The standalone reader in [ledger/snapshot.py](../ledger/snapshot.py) reads a
