@@ -41,12 +41,12 @@ def setup(repo, directory, preview):
     return f"{repo} -> {directory}"
 
 
-def enqueue(repo):
-    directory = git(repo, "config", "--get", "planar.ledgerDirectory")
+def enqueue(repo, directory=None):
+    directory = directory or git(repo, "config", "--get", "planar.ledgerDirectory")
     if not Path(directory).is_absolute():
         raise ValueError("ledger directory must be absolute")
     queue = Path(directory) / "pending"
-    queue.mkdir(exist_ok=True, mode=0o700)
+    queue.mkdir(parents=True, exist_ok=True, mode=0o700)
     # Resolve HEAD once. Read its subject by immutable ID.
     commit = git(repo, "rev-parse", "HEAD")
     branch = git(repo, "branch", "--show-current")
