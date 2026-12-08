@@ -4,8 +4,9 @@ Guidance for coding agents working in this repository.
 
 ## What this repository is
 
-Planar is a plugin for Claude Code and Codex for long-running, spec-driven
-agent work. It is made of skills, agents and Markdown specs. This repository
+This is the component repository for the planned Planar work ledger. It
+currently ships Forma’s spec skills, agents and Markdown specs for Claude
+Code and Codex under the `planar` plugin name. This repository
 also holds the conductor plugin (`plugins/conductor/`). It has no engine binary, no
 database and no compiled workspace format.
 
@@ -20,11 +21,12 @@ Find the area you're touching and read that source of truth first.
 
 | If the work is about… | Read first |
 |---|---|
-| What Planar does (the spec's anchor): commands, the method, roles, hosts, status | [docs/spec.md](docs/spec.md) |
+| What the shipped plugin does: commands, the method, roles, hosts, status | [docs/spec.md](docs/spec.md) |
 | How work is done: specs, tasks, gates, the loop, stops, amendments, its gap log | [docs/methodology.md](docs/methodology.md) (linked from the spec) |
 | How the plugin is put together | [docs/architecture.md](docs/architecture.md) |
 | Why a build choice was made | [docs/adr/README.md](docs/adr/README.md) |
-| Why Planar exists, for whom, in what order | The owning product's PRD, `products/planar/prd.md` in the private products repository |
+| Why Planar exists, for whom, in what order | [Planar PRD](https://github.com/locusipse/products/blob/main/planar/prd.md) |
+| Requirements for spec shapes in the current plugin | [Forma PRD](https://github.com/locusipse/products/blob/main/forma/prd.md) |
 | The task lifecycle, loop, escalation, amendments, packets | `plugins/planar/references/` ([lifecycle](plugins/planar/references/lifecycle.md), [loop](plugins/planar/references/loop.md), [escalation](plugins/planar/references/escalation.md), [amendments](plugins/planar/references/amendments.md), [packets](plugins/planar/references/packets.md)) |
 | What differs between Claude Code and Codex | [plugins/planar/references/hosts.md](plugins/planar/references/hosts.md) |
 | Skills, agents, manifests and the marketplace catalog | `plugins/planar/`, `plugins/conductor/`, [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json); style in [project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins) |
@@ -56,11 +58,11 @@ repository. How it works: [the inbox pattern](https://github.com/locusipse/proje
 
 ## Working rules
 
-- Keep it engine-free. If a task seems to need an engine, a database or a
+- Keep the spec plugin engine-free. If a task seems to need an engine, a database or a
   compiled format, record the gap and the evidence for it instead of building
   one ([ADR 0001](docs/adr/0001-no-engine-markdown-is-the-source-of-truth.md)).
-- Do not add a new runner or loop authoring here; the owning product's
-  non-goals (`products/planar/prd.md`, "Non-goals") say why. The existing
+- Do not add a new runner or loop authoring here; Forma’s [PRD](https://github.com/locusipse/products/blob/main/forma/prd.md)
+  assigns execution to Centurion. The existing
   run skill and workflow script stay as they are.
 - Product content (why Planar exists, for whom, in what order, positioning)
   does not go in this public repository; it lives in the products repository.
