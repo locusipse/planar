@@ -15,6 +15,17 @@ Scope history with `--item ID` or `--unattached`. Orientation checks PR
 status through an authenticated GitHub CLI when available. Use `--offline`
 for a local-only view. Both commands leave the snapshot intact.
 
+## Commit capture
+
+Configure one repository with `python3 ledger/capture.py setup-hooks --repo
+PATH --directory DIR`. Add `--dry-run` to preview. The hook records a private
+receipt in the selected ledger directory before the commit command returns.
+Run `python3 ledger/capture.py commits --directory DIR` to ingest pending
+receipts and print the recorded commits as JSON. Repeated ingestion preserves
+one observation per repository and commit. A repository with existing active
+hooks keeps its configuration. The ledger directory should be outside the
+working tree.
+
 ## What the spec plugin does
 
 Planar is a plugin for Claude Code and Codex for long-running, spec-driven

@@ -761,3 +761,12 @@ task's `touches` and `after` and both graphs; an unre-derived task blocks a
 propagation-complete claim. The run driver refreshes affected unfinished artifacts
 before reuse and retains historical evidence. The existing approved-content
 gate applies to every round, including otherwise unrelated work.
+
+## Work ledger commit capture
+
+Git runs the post-commit hook inside the committing worktree. The hook
+resolves the commit, writes a receipt in the configured ledger directory
+and publishes it by rename. Readers ingest published receipts into SQLite.
+They delete each receipt after its transaction commits. A unique repository
+and commit key permits retry after interruption and concurrent ingestion.
+The spec plugin does not load the capture code.

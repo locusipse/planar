@@ -21,6 +21,7 @@ Find the area you're touching and read that source of truth first.
 
 | If the work is about… | Read first |
 |---|---|
+| Commit capture and hook setup | [Commit capture](docs/spec.md#commit-capture) |
 | Workspace export reader and history queries | [ledger/snapshot.py](ledger/snapshot.py). Verify with `python3 -m unittest discover -s ledger`. |
 | What the shipped plugin does: commands, the method, roles, hosts, status | [docs/spec.md](docs/spec.md) |
 | How work is done: specs, tasks, gates, the loop, stops, amendments, its gap log | [docs/methodology.md](docs/methodology.md) (linked from the spec) |
