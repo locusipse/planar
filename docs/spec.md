@@ -367,3 +367,14 @@ those IDs.
 This spec, [architecture.md](architecture.md) and [methodology.md](methodology.md)
 describe the system as it is. A change to what Planar does is not finished
 until they say the same thing.
+
+### Using an existing workspace database
+
+Use `--database FILE` in place of `--directory DIR` to open a workspace v1
+database in place. Quiesce legacy writers and retain a backup before
+cutover. The first Planar transaction upgrades the database atomically,
+preserving work item, event and link IDs. The old v1 CLI refuses the upgraded
+database. New invocations must use Planar or the workspace compatibility
+launcher. For integrations that already know a commit's immutable ID,
+`record-commit --repo PATH --commit HASH --branch BRANCH --subject SUBJECT`
+records it idempotently.

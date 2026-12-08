@@ -19,7 +19,11 @@ import transfer
 
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--directory", type=Path, required=True)
+    location = parser.add_mutually_exclusive_group(required=True)
+    location.add_argument("--directory", type=Path)
+    location.add_argument(
+        "--database", type=Path, help="existing workspace database or alternate file"
+    )
     parser.add_argument("--json", action="store_true")
     cmd = parser.add_subparsers(dest="command", required=True)
     cmd.add_parser("import").add_argument("source", type=Path)
@@ -84,6 +88,11 @@ def arguments():
     for name in ("update", "link", "event", "attach", "attribute", "blocked-by"):
         cmd.choices[name].add_argument("--holder")
         cmd.choices[name].add_argument("--generation", type=int)
+    record = cmd.add_parser("record-commit")
+    record.add_argument("--repo", type=Path, required=True)
+    record.add_argument("--commit", required=True)
+    record.add_argument("--branch", default="")
+    record.add_argument("--subject", default="")
     cmd.add_parser("home")
     send = cmd.add_parser("transfer")
     send.add_argument("item", type=int)
@@ -138,15 +147,43 @@ def history_view(items, events, args):
 
 
 def run(args):
-    directory = args.directory.resolve()
+    database = (
+        args.database.resolve()
+        if args.database
+        else args.directory.resolve() / "ledger.db"
+    )
+    directory = (
+        database.parent
+        if database.name == "ledger.db"
+        else database.parent / (database.name + ".receipts")
+    )
+    database.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cmd = args.command
     if cmd == "setup-hooks":
+        if database.name != "ledger.db":
+            raise ValueError(
+                "hook setup requires a ledger directory with the standard database filename"
+            )
         return capture.setup(args.repo.resolve(), directory, args.dry_run)
-    commits = capture.drain(directory)
-    with store.transaction(directory) as db:
+    commits = capture.drain(directory, database)
+    with store.transaction(directory, database) as db:
         if cmd in ("import", "restore"):
             store.import_data(db, args.source, retired=cmd == "restore")
         store.ingest(db, commits)
+        if cmd == "record-commit":
+            store.ingest(
+                db,
+                [
+                    dict(
+                        repo=str(args.repo.resolve()),
+                        commit_hash=args.commit,
+                        branch=args.branch or None,
+                        summary=args.subject.splitlines()[0] if args.subject else "",
+                        time=store.now(),
+                    )
+                ],
+            )
+            return
         if cmd == "home":
             return transfer.identity(db)
         if cmd == "accept":
@@ -226,7 +263,7 @@ def run(args):
         path = args.out or directory / (
             "export-" + store.now().replace(":", "-") + ".json"
         )
-        if path.resolve() == (directory / "ledger.db").resolve():
+        if path.resolve() == database:
             raise ValueError("export destination is the live database")
         write_export(data, path)
         return str(path)
@@ -259,7 +296,7 @@ def run(args):
         datetime.now(timezone.utc),
         args.events,
         check,
-        directory / "ledger.db",
+        database,
     )
 
 
