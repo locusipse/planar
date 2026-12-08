@@ -36,6 +36,12 @@ CREATE TABLE IF NOT EXISTS edges (
     home TEXT NOT NULL, target INTEGER NOT NULL CHECK(target > 0),
     PRIMARY KEY(item,home,target)
 );
+CREATE TABLE IF NOT EXISTS departures (
+    item INTEGER PRIMARY KEY REFERENCES work_items(id), destination TEXT NOT NULL, packet TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS arrivals (
+    receipt TEXT PRIMARY KEY, item INTEGER NOT NULL REFERENCES work_items(id), digest TEXT NOT NULL
+);
 """
 TABLES = ("work_items", "events", "links")
 
@@ -82,17 +88,32 @@ def export_data(db):
     result["edges"] = [
         dict(r) for r in db.execute("SELECT * FROM edges ORDER BY item,home,target")
     ]
+    home = db.execute("SELECT value FROM settings WHERE key='home'").fetchone()
+    if home:
+        result["home"] = home[0]
+    for table in ("departures", "arrivals"):
+        result[table] = [
+            dict(row) for row in db.execute(f"SELECT * FROM {table} ORDER BY item")
+        ]
     return result
 
 
-def import_data(db, source):
+def import_data(db, source, retired=False):
     data = json.loads(source.read_bytes())
     snapshot.decode_snapshot(data)
+    if data.get("home") and not retired:
+        raise ValueError(
+            "a home backup requires restore after taking its previous writer offline"
+        )
     payload = {table: data[table] for table in TABLES}
-    for table in ("claims", "edges"):
+    for table in ("claims", "edges", "departures", "arrivals"):
         if table in data:
             payload[table] = data[table]
-    digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(
+        json.dumps(
+            [data.get("home"), payload] if data.get("home") else payload, sort_keys=True
+        ).encode()
+    ).hexdigest()
     prior = db.execute(
         "SELECT value FROM settings WHERE key='workspace_import'"
     ).fetchone()
@@ -104,6 +125,8 @@ def import_data(db, source):
         raise ValueError(
             "workspace import requires an empty ledger or the same previously imported snapshot"
         )
+    if data.get("home"):
+        db.execute("INSERT INTO settings VALUES ('home',?)", (data["home"],))
     for table, rows in payload.items():
         columns = [col["name"] for col in db.execute(f"PRAGMA table_info({table})")]
         for row in rows:

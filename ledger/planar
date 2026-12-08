@@ -14,6 +14,7 @@ import ownership
 import capture
 import snapshot
 import store
+import transfer
 
 
 def arguments():
@@ -83,6 +84,17 @@ def arguments():
     for name in ("update", "link", "event", "attach", "attribute", "blocked-by"):
         cmd.choices[name].add_argument("--holder")
         cmd.choices[name].add_argument("--generation", type=int)
+    cmd.add_parser("home")
+    send = cmd.add_parser("transfer")
+    send.add_argument("item", type=int)
+    send.add_argument("--to", required=True)
+    send.add_argument("--out", required=True, type=Path)
+    send.add_argument("--holder")
+    send.add_argument("--generation", type=int)
+    cmd.add_parser("accept").add_argument("source", type=Path)
+    restore = cmd.add_parser("restore")
+    restore.add_argument("source", type=Path)
+    restore.add_argument("--previous-home-offline", action="store_true", required=True)
     return parser
 
 
@@ -132,10 +144,21 @@ def run(args):
         return capture.setup(args.repo.resolve(), directory, args.dry_run)
     commits = capture.drain(directory)
     with store.transaction(directory) as db:
-        if cmd == "import":
-            store.import_data(db, args.source)
+        if cmd in ("import", "restore"):
+            store.import_data(db, args.source, retired=cmd == "restore")
         store.ingest(db, commits)
+        if cmd == "home":
+            return transfer.identity(db)
+        if cmd == "accept":
+            return transfer.accept(db, json.loads(args.source.read_bytes()))
+        if cmd == "transfer":
+            if args.out.resolve().is_relative_to(directory):
+                raise ValueError(
+                    "choose a packet destination outside the ledger directory"
+                )
+            packet = transfer.prepare(db, args)
         if cmd in ("claim", "renew", "release", "complete"):
+            transfer.identity(db)
             return ownership.transition(db, args)
         if cmd in ("update", "link", "event", "attach", "attribute", "blocked-by"):
             ownership.guard(db, args.item, args.holder, args.generation, store.now())
@@ -147,6 +170,7 @@ def run(args):
             return ownership.dependencies(db, args.item)
         if cmd in ("orient", "history", "list", "export"):
             data = store.export_data(db)
+            departed = {row["item"]: row["destination"] for row in data["departures"]}
             claims = {
                 r["item"]: dict(r)
                 for r in db.execute(
@@ -195,6 +219,9 @@ def run(args):
                 getattr(args, "actor", None),
                 getattr(args, "next", None),
             )
+    if cmd == "transfer":
+        write_export(packet, args.out)
+        return str(args.out)
     if cmd == "export":
         path = args.out or directory / (
             "export-" + store.now().replace(":", "-") + ".json"
@@ -211,8 +238,12 @@ def run(args):
             record["claim"] = claims[ident]
         if ident in edges:
             record["blocked_by"] = edges[ident]
+    for ident, destination in departed.items():
+        items[ident]["transferred_to"] = destination
     if cmd == "history":
         return history_view(items, events, args)
+    if cmd == "orient" or not args.all:
+        items = {i: row for i, row in items.items() if i not in departed}
     if cmd == "list":
         return {
             "work_items": [
@@ -241,6 +272,8 @@ def show(result):
         return
     for item in result["work_items"]:
         snapshot.print_item(item)
+        if "transferred_to" in item:
+            print(f"  Transferred to {item['transferred_to']}")
         if "claim" in item:
             print(
                 f"  Held by {item['claim']['holder']} until {item['claim']['expires']}"

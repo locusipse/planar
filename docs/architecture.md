@@ -781,3 +781,12 @@ Claims and dependency edges live beside work items in SQLite. An immediate
 write transaction serializes the expiry check, generation change and event
 append. A recursive query traverses local dependencies and returns external
 references as leaves.
+
+## Ledger authority
+
+Preparing a transfer stores the exact packet and a source tombstone in the
+same transaction that ends the lease. Packet delivery takes place after
+commit. Accept checks the destination identity, assigns a local ID and saves
+the receipt digest with the data in one transaction. A retry can reconstruct
+a lost packet or re-read an acceptance. A transferred item is read-only even
+when an old packet is replayed after an onward transfer.

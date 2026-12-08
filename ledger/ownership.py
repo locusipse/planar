@@ -6,9 +6,18 @@ import snapshot
 import store
 
 
+def require_home(db, item):
+    row = db.execute(
+        "SELECT destination FROM departures WHERE item=?", (item,)
+    ).fetchone()
+    if row:
+        raise ValueError(f"work item authority transferred to {row[0]}")
+
+
 def guard(db, item, holder, generation, at):
     if item is None:
         return
+    require_home(db, item)
     row = db.execute("SELECT * FROM claims WHERE item=?", (item,)).fetchone()
     live = row and row["holder"] and row["expires"] > at
     if live and (row["holder"], row["generation"]) == (holder, generation):
@@ -18,6 +27,7 @@ def guard(db, item, holder, generation, at):
 
 
 def transition(db, args, clock=None):
+    require_home(db, args.item)
     item = store.item(db, args.item)
     clock = clock or datetime.now(timezone.utc)
     at = snapshot.stamp(clock)
