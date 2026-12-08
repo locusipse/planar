@@ -7,7 +7,7 @@ changes with it.
 > **Status.** What has been verified, on each host and across hosts, and
 > what is still pending, is in [spec.md, "Status"](spec.md#status).
 
-What Planar does is in the [spec](spec.md), and how the pieces are used is in
+The [work ledger](#work-ledger-commit-capture) and [authority transfer](#ledger-authority) are independent of the plugins. What Planar does is in the [spec](spec.md), and how the pieces are used is in
 [methodology.md](methodology.md). Why each build choice was made is in the
 [ADRs](adr/README.md).
 
@@ -19,7 +19,7 @@ native collaboration probes establish separate primitives, not a complete
 Planar integration or cross-host handoff. No engine or shipped runner is
 added for this support.
 
-## The short version
+## Spec plugin architecture
 
 Planar packages the same Markdown core for Claude Code and the serial minimal
 Codex loop. The plugin has five kinds of parts:
@@ -38,7 +38,7 @@ Codex loop. The plugin has five kinds of parts:
 The skills are the commands the operator runs; they are listed in
 [spec.md, "Commands"](spec.md#commands).
 
-There is no engine binary, no database and no compiled format. Planar ships
+The spec plugin uses Markdown files for storage. It ships
 no scripts, apart from three: one workflow script that makes the dispatches the
 orchestrator names and writes nothing, the digest helper of process
 introspection, which condenses and redacts session logs into project scratch,

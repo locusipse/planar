@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help install uninstall install-codex uninstall-codex install-claude uninstall-claude evals-setup evals-test evals-plan evals-run evals-evidence-test evals-claude-token evals
+.PHONY: help ledger-test install uninstall install-codex uninstall-codex install-claude uninstall-claude evals-setup evals-test evals-plan evals-run evals-evidence-test evals-claude-token evals
 
 CASE ?= fresh-interrupted-review
 # Export values so shell expansion preserves literal paths.
@@ -15,7 +15,10 @@ PLANAR_REPO_ROOT := $(CURDIR)
 export PLANAR_REPO_ROOT EVALS_OUTPUT_ROOT EVALS_PROJECT_DIR CASE AUTH_FILE REVIEW_FILE HOST
 
 help:
-	@printf '%s\n' 'Planar developer commands:' '  install / uninstall HOST=codex|claude  Select one host' '  install-codex / uninstall-codex  Install/remove the local plugin in Codex' '  install-claude / uninstall-claude Install/remove the local plugin in Claude Code' '  evals-setup  Install locked evaluation dependencies' '  evals-test   Run adapter, case and experiment tests without a model' '  evals-evidence-test  Check explicitly selected retained evidence' '  evals-plan   Preflight CASE (default: fresh-interrupted-review)' '  evals-run    Execute reviewed CASE (requires AUTH_FILE and REVIEW_FILE)' '  evals-claude-token  Create the private Claude token file for AUTH_FILE (interactive)' '  evals        Run no-model evaluation tests'
+	@printf '%s\n' 'Planar developer commands:' '  ledger-test   Test the standalone work ledger and its Git integration' '  install / uninstall HOST=codex|claude  Select one host' '  install-codex / uninstall-codex  Install/remove the local plugin in Codex' '  install-claude / uninstall-claude Install/remove the local plugin in Claude Code' '  evals-setup  Install locked evaluation dependencies' '  evals-test   Run adapter, case and experiment tests without a model' '  evals-evidence-test  Check explicitly selected retained evidence' '  evals-plan   Preflight CASE (default: fresh-interrupted-review)' '  evals-run    Execute reviewed CASE (requires AUTH_FILE and REVIEW_FILE)' '  evals-claude-token  Create the private Claude token file for AUTH_FILE (interactive)' '  evals        Run no-model evaluation tests'
+
+ledger-test:
+	python3 -m unittest discover -s ledger
 
 install uninstall:
 	@case "$$HOST" in codex|claude) $(MAKE) "$@-$$HOST" ;; *) printf '%s\n' 'HOST must be codex or claude' >&2; exit 2 ;; esac
