@@ -37,16 +37,22 @@ class PublicInterfaceTest(unittest.TestCase):
 
     def test_unrelated_database_is_refused_without_adding_tables(self):
         self.directory.mkdir()
-        path = self.directory/"ledger.db"
+        path = self.directory / "ledger.db"
         with sqlite3.connect(path) as db:
             db.execute("CREATE TABLE inventory(sku TEXT PRIMARY KEY)")
             db.execute("INSERT INTO inventory VALUES ('original')")
-        result=self.cli("list")
-        self.assertNotEqual(0,result.returncode)
+        result = self.cli("list")
+        self.assertNotEqual(0, result.returncode)
         with sqlite3.connect(path) as db:
-            self.assertEqual([("inventory",)],db.execute(
-                "SELECT name FROM sqlite_schema WHERE type='table'").fetchall())
-            self.assertEqual([("original",)],db.execute("SELECT * FROM inventory").fetchall())
+            self.assertEqual(
+                [("inventory",)],
+                db.execute(
+                    "SELECT name FROM sqlite_schema WHERE type='table'"
+                ).fetchall(),
+            )
+            self.assertEqual(
+                [("original",)], db.execute("SELECT * FROM inventory").fetchall()
+            )
 
     def test_history_search_matches_original_values(self):
         self.cli("event", 'He said "ready"')

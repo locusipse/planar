@@ -1,5 +1,7 @@
 """Durable local queue for commit observations made by the Git hook."""
 
+from database import check
+
 import argparse
 import json
 import os
@@ -67,8 +69,7 @@ def drain(directory, database=None):
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
     con = sqlite3.connect(database or directory / "ledger.db", timeout=10)
     try:
-        if con.execute("PRAGMA user_version").fetchone()[0] not in (0,1,2):
-            raise ValueError("unsupported ledger database version")
+        check(con)
         con.execute("""CREATE TABLE IF NOT EXISTS captured_commits (
             repo TEXT NOT NULL, commit_hash TEXT NOT NULL, branch TEXT, summary TEXT NOT NULL,
             time TEXT NOT NULL, PRIMARY KEY(repo, commit_hash))""")

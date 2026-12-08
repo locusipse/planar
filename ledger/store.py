@@ -6,6 +6,8 @@ import hashlib
 import json
 import sqlite3
 
+from database import APPLICATION_ID, check
+
 import capture
 import snapshot
 
@@ -62,9 +64,7 @@ def transaction(directory, database=None):
     try:
         db.execute("PRAGMA foreign_keys=ON")
         db.execute("BEGIN IMMEDIATE")
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, 1, 2):
-            raise ValueError(f"unsupported database version {version}")
+        version = check(db)
         # A workspace v1 database used a partial commit index and restricted
         # actors to three harness identities. Preserve IDs and rows while
         # allowing named lease holders to append events.
@@ -82,6 +82,7 @@ def transaction(directory, database=None):
                 f"INSERT INTO events({columns}) SELECT {columns} FROM old_workspace_events"
             )
             db.execute("DROP TABLE old_workspace_events")
+        db.execute(f"PRAGMA application_id={APPLICATION_ID}")
         db.execute("PRAGMA user_version=2")
         yield db
         db.commit()
