@@ -3,6 +3,18 @@ const catalog = @import("migration_catalog");
 const Db = @import("sqlite.zig").Db;
 const Context = @import("capture.zig").Context;
 
+pub fn prepareLegacy(c: Context, db: Db) !void {
+    const signature = try db.scalar(c.a, catalog.legacy_signature_query, &.{});
+    if (!std.mem.eql(u8, signature, catalog.legacy_signature)) return error.UnrecognizedLedger;
+    const broken_reference = try db.scalar(c.a, "SELECT 1 FROM pragma_foreign_key_check LIMIT 1", &.{});
+    if (broken_reference.len != 0) return error.InvalidLegacyReference;
+    try db.exec(catalog.legacy_prepare);
+}
+
+pub fn finishLegacy(db: Db) !void {
+    try db.exec(catalog.legacy_finish);
+}
+
 /// Caller holds a write transaction. Validate the entire applied prefix before
 /// executing any SQL, including a requested single-step revert.
 pub fn run(c: Context, db: Db, down: bool) !void {

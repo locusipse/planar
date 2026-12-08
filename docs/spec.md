@@ -36,11 +36,11 @@ The native commands include `orient`, `list [--all]`, `history`, `export`,
 `setup-hooks` and `capture-head`. History accepts the item, unattached and
 literal search filters listed above. Exports use the workspace snapshot format.
 Orientation accepts `--offline`, `--events N`, and the global `--json`.
-Use a new private ledger directory, or a consistent copy of a marked v2
-ledger. The binary can also create and update items, link documents, append events,
+Use a new private ledger directory or a consistent copy of an original
+workspace v1 or marked v2 ledger. The binary can also create and update items, link documents, append events,
 record and attribute commits, manage leases, set parent and dependency
 relationships, and read the home UUID. Use the same options shown in the
-local CLI sections below. Use the Python CLI for legacy migration, import,
+local CLI sections below. Use the Python CLI for import,
 restore and authority transfer. Both implementations can ingest the same JSON receipts.
 
 Install the executable at a persistent path before installing the hook:

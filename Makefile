@@ -75,7 +75,7 @@ $(NATIVE_OUT)/sqlite3.c: native/vendor/sqlite3.c.gz
 	gzip -dc $< > $@.tmp && mv $@.tmp $@
 $(NATIVE_OUT)/sqlite3.o: $(NATIVE_OUT)/sqlite3.c | check-zig
 	$(ZIG) cc -target $(TARGET) -O2 -DSQLITE_OMIT_LOAD_EXTENSION -c $< -o $@
-$(NATIVE_OUT)/migration_catalog.zig: ledger/migrations.py ledger/sqlx.sql migrations/ $(wildcard migrations/*.sql)
+$(NATIVE_OUT)/migration_catalog.zig: ledger/migrations.py ledger/sqlx.sql ledger/fixtures/workspace_v1.sql migrations/ $(wildcard migrations/*.sql migrations/legacy/*.sql)
 	@mkdir -p $(@D)
 	python3 ledger/migrations.py > $@.tmp && mv $@.tmp $@
 $(NATIVE_OUT)/planar: $(NATIVE_OUT)/migration_catalog.zig $(wildcard native/*.zig native/*.sql native/*.tsv native/*.sh) $(NATIVE_OUT)/sqlite3.o | check-zig

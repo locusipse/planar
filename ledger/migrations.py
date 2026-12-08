@@ -89,6 +89,19 @@ def emit():
     print("pub const Migration = struct { version: usize, description: []const u8, "
           "checksum: []const u8, up: [:0]const u8, down: [:0]const u8 };")
     print("pub const bootstrap =", json.dumps(BOOTSTRAP.read_text()), ";")
+    legacy = ROOT / "migrations/legacy"
+    for phase in ("prepare", "finish"):
+        sql = (legacy / f"workspace_v1.{phase}.sql").read_text()
+        print(f"pub const legacy_{phase} =", json.dumps(sql), ";")
+    # Compare SQLite's stored definitions with the original workspace DDL.
+    # Include every user-defined object so a custom trigger cannot be discarded.
+    query = ("SELECT group_concat(sql, char(10)) FROM "
+             "(SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY name)")
+    with sqlite3.connect(":memory:") as reference:
+        reference.executescript((ROOT / "ledger/fixtures/workspace_v1.sql").read_text())
+        signature = reference.execute(query).fetchone()[0]
+    print("pub const legacy_signature_query =", json.dumps(query), ";")
+    print("pub const legacy_signature =", json.dumps(signature), ";")
     print("pub const scripts = [_]Migration{")
     for mig in catalog():
         print("    .{ .version =", mig.version, ", .description =", json.dumps(mig.description),
