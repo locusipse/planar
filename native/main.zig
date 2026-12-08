@@ -11,6 +11,7 @@ const usage =
     \\  new | update | link | event | home | claim | renew | release | complete
     \\  dependencies | blocked-by | part-of | record-commit | attach | attribute
     \\  export [--out FILE] | migrate up | migrate down
+    \\  import FILE | restore FILE --previous-home-offline
     \\  setup-hooks --repo PATH [--dry-run]
     \\  capture-head                      publish a commit receipt from Git
     \\
@@ -29,6 +30,7 @@ const Options = struct {
     item: ?[]const u8 = null,
     search: ?[]const u8 = null,
     destination: ?[]const u8 = null,
+    snapshot: ?[]const u8 = null,
     migrate_down: bool = false,
     dry: bool = false,
     offline: bool = false,
@@ -88,6 +90,24 @@ const Options = struct {
                 } else return error.Usage;
                 continue;
             }
+            if (o.command.len == 0 and (eq(u8, arg, "import") or eq(u8, arg, "restore"))) {
+                const restore = eq(u8, arg, "restore");
+                const rest = argv[i + 1 ..];
+                if (restore) {
+                    if (rest.len != 2) return error.Usage;
+                    const flag = "--previous-home-offline";
+                    if (eq(u8, rest[1], flag)) {
+                        o.snapshot = rest[0];
+                    } else if (eq(u8, rest[0], flag)) {
+                        o.snapshot = rest[1];
+                    } else return error.Usage;
+                } else {
+                    if (rest.len != 1) return error.Usage;
+                    o.snapshot = rest[0];
+                }
+                o.command = arg;
+                break;
+            }
             if (o.command.len == 0 and eq(u8, arg, "migrate")) {
                 if (i + 2 != argv.len) return error.Usage;
                 o.command = arg;
@@ -142,7 +162,7 @@ fn run(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(c.a);
     const out = std.Io.File.stdout();
     if (args.len == 2 and eq(u8, args[1], "--help")) return out.writeStreamingAll(c.io, usage);
-    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.4\n");
+    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.5\n");
     const o = try Options.parse(args[1..]);
     var mutation = if (o.work_cmd) |cmd| try work.parse(c.a, cmd, o.work_argv) else null;
     const cwd = try std.process.currentPathAlloc(c.io, c.a);
@@ -171,7 +191,13 @@ fn run(init: std.process.Init) !void {
         try db.exec("COMMIT");
         return;
     }
+    if (o.snapshot) |source| try @import("snapshot.zig").load(c, db, source, eq(u8, o.command, "restore"));
     try capture.drain(c, db, pending, mutation != null);
+    if (o.snapshot != null) {
+        try db.exec("COMMIT");
+        if (o.json) try out.writeStreamingAll(c.io, "null\n");
+        return;
+    }
     if (o.work_cmd) |cmd| {
         const result = try work.execute(c, db, cmd, mutation.?);
         try db.exec("COMMIT");

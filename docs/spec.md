@@ -40,8 +40,9 @@ Use a new private ledger directory or a consistent copy of an original
 workspace v1 or marked v2 ledger. The binary can also create and update items, link documents, append events,
 record and attribute commits, manage leases, set parent and dependency
 relationships, and read the home UUID. Use the same options shown in the
-local CLI sections below. Use the Python CLI for import,
-restore and authority transfer. Both implementations can ingest the same JSON receipts.
+local CLI sections below. Both CLIs support `import FILE` and `restore FILE --previous-home-offline`.
+Either client can retry an import initiated by the other. Use the Python CLI for
+authority transfer. Both implementations can ingest the same JSON receipts.
 
 Install the executable at a persistent path before installing the hook:
 
