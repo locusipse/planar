@@ -5,7 +5,8 @@ work and the context another person or agent needs to pick it up. The first ledg
 Run `python3 ledger/snapshot.py --snapshot export.json orient` for the current
 handoff, or replace `orient` with `history --item ID` for an item's events and
 links. Add `--json` before the command for structured output. Use
-`orient --offline` to skip GitHub pull request checks.
+`orient --offline` to skip GitHub pull request checks. The [commit capture guide](docs/spec.md#commit-capture)
+explains how to record new commits in a local ledger.
 
 This repository currently ships the spec-writing plugin for Claude Code and
 Codex under the name `planar`. Its spec shapes belong to Forma and will move
