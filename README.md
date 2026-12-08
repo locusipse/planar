@@ -1,24 +1,24 @@
 # Planar
 
-*A context plane for long-running agents.*
+Planar is the ledger of in-flight work. It records who holds each piece of
+work and the context another person or agent needs to pick it up. The ledger
+implementation is pending.
 
-Planar helps agents carry long-running work across sessions: specs, plans,
-tasks, decisions and handoffs that outlast any one conversation.
-
-This repository is a fresh start. It holds Planar as a plugin for Claude Code
-and Codex, made of skills, agents and Markdown specs. There is no engine binary and no
-database.
+This repository currently ships the spec-writing plugin for Claude Code and
+Codex under the name `planar`. Its spec shapes belong to Forma and will move
+to Forma’s own repository. The installation instructions below apply to the
+existing plugin.
 
 ## What Planar was
 
 Planar began as a local command-line tool backed by a single SQLite database.
 It is archived read-only (see [Acknowledgement](#acknowledgement)), and why
-this repository has no engine is recorded in
+the spec plugin has no engine is recorded in
 [ADR 0001](docs/adr/0001-no-engine-markdown-is-the-source-of-truth.md).
 
-## What Planar is now
+## How the current plugin works
 
-This repository keeps the ideas that worked and drops the engine:
+The plugin stores specs as files and runs inside the host:
 
 - Markdown specs are the source of truth;
 - skills and agents carry the workflow;
@@ -27,7 +27,7 @@ This repository keeps the ideas that worked and drops the engine:
 Where an engine would clearly have helped, that gap is recorded rather than
 patched over, so that any future tooling has to show it is needed first.
 
-What Planar does, its commands, the method and its review roles are in the
+What the plugin does, its commands, the method and its review roles are in the
 [spec](docs/spec.md).
 
 ## Repository layout
