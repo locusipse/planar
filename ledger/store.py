@@ -51,18 +51,34 @@ def now():
 
 
 @contextmanager
-def transaction(directory):
+def transaction(directory, database=None):
     directory.mkdir(exist_ok=True, parents=True, mode=0o700)
-    db = sqlite3.connect(directory / "ledger.db", timeout=15)
+    db = sqlite3.connect(database or directory / "ledger.db", timeout=15)
     db.row_factory = sqlite3.Row
     try:
         db.execute("PRAGMA foreign_keys=ON")
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, 1):
-            raise ValueError(f"unsupported database version {version}")
-        db.executescript(SCHEMA)
         db.execute("BEGIN IMMEDIATE")
-        db.execute("PRAGMA user_version=1")
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, 1, 2):
+            raise ValueError(f"unsupported database version {version}")
+        # A workspace v1 database used a partial commit index and restricted
+        # actors to three harness identities. Preserve IDs and rows while
+        # allowing named lease holders to append events.
+        legacy = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='index' AND name='events_commit'"
+        ).fetchone()
+        if version == 1 and legacy:
+            db.execute("ALTER TABLE events RENAME TO old_workspace_events")
+        for statement in SCHEMA.split(";"):
+            if statement.strip():
+                db.execute(statement)
+        if version == 1 and legacy:
+            columns = "id,time,repo,branch,commit_hash,actor,summary,work_item_id"
+            db.execute(
+                f"INSERT INTO events({columns}) SELECT {columns} FROM old_workspace_events"
+            )
+            db.execute("DROP TABLE old_workspace_events")
+        db.execute("PRAGMA user_version=2")
         yield db
         db.commit()
     finally:
