@@ -153,8 +153,12 @@ def history_view(items, events, args):
     if args.search:
         term = args.search.casefold()
 
-        def matches(row):
-            return term in json.dumps(row, ensure_ascii=False).casefold()
+        def matches(value):
+            if isinstance(value, dict):
+                return any(matches(v) for v in value.values())
+            if isinstance(value, list):
+                return any(matches(v) for v in value)
+            return value is not None and term in str(value).casefold()
 
         selected = [i for i in selected if matches(i)]
         events = [e for e in events if matches(e)]
