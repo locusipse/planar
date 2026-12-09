@@ -104,17 +104,7 @@ pub fn load(c: Context, db: Db, file: []const u8, restore: bool) !void {
         }
         try payload.object.put(c.a, table.name, rows);
     }
-    var encoded: std.Io.Writer.Allocating = .init(c.a);
-    if (has_home) {
-        try encoded.writer.writeByte('[');
-        try canonical(c, &encoded.writer, home);
-        try encoded.writer.writeAll(", ");
-    }
-    try canonical(c, &encoded.writer, payload);
-    if (has_home) try encoded.writer.writeByte(']');
-    var hash: [32]u8 = undefined;
-    std.crypto.hash.sha2.Sha256.hash(encoded.written(), &hash, .{});
-    const digest = try std.fmt.allocPrint(c.a, "{x}", .{&hash});
+    const digest = try payloadDigest(c, payload, if (has_home) home else .null);
     const prior = try db.scalar(c.a, "SELECT value FROM settings WHERE key='workspace_import'", &.{});
     if (eq(u8, prior, digest)) return;
     const occupied = try db.scalar(c.a, "SELECT EXISTS(SELECT 1 FROM work_items UNION ALL SELECT 1 FROM events UNION ALL SELECT 1 FROM links)", &.{});
@@ -124,4 +114,18 @@ pub fn load(c: Context, db: Db, file: []const u8, restore: bool) !void {
         if (payload.object.get(table.name)) |rows| try insertRows(c, db, table, rows);
     }
     _ = try db.scalar(c.a, "INSERT INTO settings VALUES('workspace_import',?)", &.{digest});
+}
+
+pub fn payloadDigest(c: Context, payload: Value, home: Value) ![]const u8 {
+    var encoded: std.Io.Writer.Allocating = .init(c.a);
+    if (home != .null) {
+        try encoded.writer.writeByte('[');
+        try canonical(c, &encoded.writer, home);
+        try encoded.writer.writeAll(", ");
+    }
+    try canonical(c, &encoded.writer, payload);
+    if (home != .null) try encoded.writer.writeByte(']');
+    var hash: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(encoded.written(), &hash, .{});
+    return std.fmt.allocPrint(c.a, "{x}", .{&hash});
 }

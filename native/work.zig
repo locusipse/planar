@@ -1,8 +1,11 @@
 const std = @import("std");
 const Context = @import("capture.zig").Context;
 const Db = @import("sqlite.zig").Db;
-pub const Command = enum { new, update, link, event, claim, renew, release, complete, home, @"part-of", @"blocked-by", dependencies, attach, attribute, @"record-commit" };
-const Args = struct {
+pub const uuid_sql = "lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-'||substr('89ab',1+(random() & 3),1)||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6)))";
+pub const Command = enum { transfer, accept, new, update, link, event, claim, renew, release, complete, home, @"part-of", @"blocked-by", dependencies, attach, attribute, @"record-commit" };
+pub const Args = struct {
+    to: ?[]const u8 = null,
+    out: ?[]const u8 = null,
     target_id: ?i64 = null,
     external_home: []const u8 = "",
     clear: bool = false,
@@ -35,6 +38,8 @@ fn number(s: []const u8) !i64 {
 }
 pub fn parse(a: std.mem.Allocator, cmd: Command, argv: []const [:0]const u8) !Args {
     const options = switch (cmd) {
+        .transfer => "to out holder generation",
+        .accept => "",
         .new => "next status repo pr",
         .update => "title next status repo pr holder generation",
         .link => "kind holder generation",
@@ -91,7 +96,7 @@ pub fn parse(a: std.mem.Allocator, cmd: Command, argv: []const [:0]const u8) !Ar
         } else if (std.mem.eql(u8, key, "generation")) {
             result.generation = try number(val);
         } else {
-            inline for (.{ "title", "next", "status", "kind", "actor", "holder", "note", "commit", "branch", "subject" }) |name| {
+            inline for (.{ "to", "out", "title", "next", "status", "kind", "actor", "holder", "note", "commit", "branch", "subject" }) |name| {
                 if (std.mem.eql(u8, key, name)) @field(result, name) = val;
             }
         }
@@ -114,10 +119,12 @@ pub fn parse(a: std.mem.Allocator, cmd: Command, argv: []const [:0]const u8) !Ar
             result.title = positions.items[0];
             if (result.next == null) return error.Usage;
         },
+        .accept => result.target = positions.items[0],
         .event => result.summary = positions.items[0],
         .home, .@"record-commit" => {},
         else => result.item = try number(positions.items[0]),
     }
+    if (cmd == .transfer and (result.out == null or result.to == null)) return error.Usage;
     if (cmd == .link) result.target = positions.items[1];
     if (result.status) |status| if (!has("active blocked done", status)) return error.Usage;
     if (!has("adr doc inbox pr other", result.kind)) return error.Usage;
@@ -134,7 +141,7 @@ pub fn parse(a: std.mem.Allocator, cmd: Command, argv: []const [:0]const u8) !Ar
     return result;
 }
 
-const Tx = struct {
+pub const Tx = struct {
     c: Context,
     db: Db,
     payload: []const u8,
@@ -145,13 +152,13 @@ const Tx = struct {
     fn timed(t: Tx, sql: [:0]const u8) ![]const u8 {
         return t.db.scalar(t.c.a, sql, &.{ t.payload, t.at });
     }
-    fn guard(t: Tx) !void {
+    pub fn guard(t: Tx) !void {
         const ok = try t.timed("WITH live AS (SELECT holder,generation FROM claims WHERE item=?1->>'item' AND holder IS NOT NULL AND expires>?2) " ++
             "SELECT CASE WHEN EXISTS(SELECT 1 FROM live) THEN EXISTS(SELECT 1 FROM live WHERE holder=?1->>'holder' AND generation=?1->>'generation') ELSE (?1->>'holder' IS NULL AND ?1->>'generation' IS NULL) END");
         if (!std.mem.eql(u8, ok, "1")) return error.ClaimMismatch;
     }
-    fn identity(t: Tx) ![]const u8 {
-        try t.db.exec("INSERT OR IGNORE INTO settings(key,value) VALUES('home',lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-'||substr('89ab',1+(random() & 3),1)||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6))))");
+    pub fn identity(t: Tx) ![]const u8 {
+        try t.db.exec("INSERT OR IGNORE INTO settings(key,value) VALUES('home'," ++ uuid_sql ++ ")");
         return t.db.scalar(t.c.a, "SELECT value FROM settings WHERE key='home'", &.{});
     }
     fn lease(t: Tx, cmd: Command) ![]const u8 {
@@ -226,14 +233,16 @@ const Tx = struct {
     }
 };
 
-pub fn execute(c: Context, db: Db, cmd: Command, args: Args) ![]const u8 {
+pub fn execute(c: Context, db: Db, cmd: Command, args: Args) anyerror![]const u8 {
     const t = Tx{ .c = c, .db = db, .payload = try std.json.Stringify.valueAlloc(c.a, args, .{}), .at = try db.scalar(c.a, "SELECT strftime('%FT%TZ','now')", &.{}) };
     if (args.item != null) {
         if ((try t.query("SELECT id FROM work_items WHERE id=?1->>'item'")).len == 0) return error.UnknownWorkItem;
-        if (cmd != .dependencies and (try t.query("SELECT 1 FROM departures WHERE item=?1->>'item'")).len != 0) return error.AuthorityTransferred;
+        if (cmd != .transfer and cmd != .dependencies and (try t.query("SELECT 1 FROM departures WHERE item=?1->>'item'")).len != 0) return error.AuthorityTransferred;
     }
     switch (cmd) {
         .claim, .renew, .release, .complete => return t.lease(cmd),
+        .transfer => return @import("transfer.zig").prepare(t, args),
+        .accept => return @import("transfer.zig").accept(t, args.target.?),
         .home => return std.json.Stringify.valueAlloc(c.a, try t.identity(), .{}),
         .dependencies => return t.dependencies(),
         .update, .@"part-of", .@"blocked-by", .attach, .attribute, .link, .event => if (args.item != null) try t.guard(),

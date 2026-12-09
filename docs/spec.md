@@ -41,8 +41,8 @@ workspace v1 or marked v2 ledger. The binary can also create and update items, l
 record and attribute commits, manage leases, set parent and dependency
 relationships, and read the home UUID. Use the same options shown in the
 local CLI sections below. Both CLIs support `import FILE` and `restore FILE --previous-home-offline`.
-Either client can retry an import initiated by the other. Use the Python CLI for
-authority transfer. Both implementations can ingest the same JSON receipts.
+Either client can retry an import initiated by the other. Both clients can send and accept authority packets and replay
+a handoff initiated by the other client. Both implementations can ingest the same JSON receipts.
 
 Install the executable at a persistent path before installing the hook:
 
