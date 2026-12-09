@@ -25,6 +25,7 @@ names the date and place its decision was first recorded.
 | [0010](0010-live-evals-behind-a-gate.md) | Live evals run only behind authorization and an independent gate | Accepted |
 | [0011](0011-independent-work-ledger.md) | Independent work ledger | Proposed |
 | [0012](0012-native-ledger-executable.md) | Standalone Zig ledger executable | Accepted |
+| [0013](0013-deprecate-the-spec-and-conductor-plugins.md) | Deprecate the spec and conductor plugins | Accepted |
 
 ## Add or supersede a decision
 

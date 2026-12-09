@@ -1,5 +1,11 @@
 # Planar spec
 
+> **Deprecated (2026-12-09).** The spec and conductor plugins that ship
+> beside the ledger are deprecated
+> ([ADR 0013](adr/0013-deprecate-the-spec-and-conductor-plugins.md)), and
+> the sections on them serve only projects already under way. New specs are written with
+> [Forma](https://github.com/locusipse/forma), and loops run in Centurion.
+
 This spec describes the work ledger and the spec plugin that ships alongside it. It states
 the behaviour in short and links the documents that hold the detail of one
 area. Those documents keep their names and stay in use; this one does not copy

@@ -1,6 +1,6 @@
 ---
 name: stop
-description: "Conductor plugin: stop the conductor. Appends a stop requested line to the marker's log and sends the conductor agent a message, which resumes it if it has ended its turn, so that it writes its last state, appends a stopped line and ends. Stopping the conductor never stops an orchestration. Use when the operator asks to stop the conductor, as /conductor:stop."
+description: "Conductor plugin: deprecated since 2026-12-09, for Planar runs already under way only: loops run in Centurion (ADR 0013). stop the conductor. Appends a stop requested line to the marker's log and sends the conductor agent a message, which resumes it if it has ended its turn, so that it writes its last state, appends a stopped line and ends. Stopping the conductor never stops an orchestration. Use when the operator asks to stop the conductor, as /conductor:stop."
 ---
 
 # Stop the conductor

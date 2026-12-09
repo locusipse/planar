@@ -4,6 +4,12 @@ This document describes how work is done with Planar. It is written for
 people and is kept in step with the system: when the method changes, this
 document changes with it.
 
+> **Deprecated (2026-12-09).** The spec and conductor plugins this document
+> describes are deprecated
+> ([ADR 0013](adr/0013-deprecate-the-spec-and-conductor-plugins.md)): they
+> serve only projects already under way. New specs are written with
+> [Forma](https://github.com/locusipse/forma), and loops run in Centurion.
+
 > **Status.** What has been verified, on each host and across hosts, and
 > what is still pending, is in [spec.md, "Status"](spec.md#status).
 

@@ -6,9 +6,12 @@ Guidance for coding agents working in this repository.
 
 Planar ships a SQLite-backed work ledger in `ledger/`. Its standalone CLI
 tracks work across sessions and ledger homes. Run `make ledger-test` after
-changing the ledger. The same repository also ships the existing spec skills for
+changing the ledger. The same repository still ships the spec skills for
 Claude Code and Codex under the `planar` plugin name and the conductor plugin
-under `plugins/conductor/`.
+under `plugins/conductor/`. Both are deprecated
+([ADR 0013](docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)):
+Planar drives no spec and no orchestration. New specs are written with
+[Forma](https://github.com/locusipse/forma), and loops run in Centurion.
 
 The earlier Planar, a command-line tool backed by SQLite, is archived
 read-only at [rdrsss/planar-archive](https://github.com/rdrsss/planar-archive).
@@ -27,12 +30,12 @@ Find the area you're touching and read that source of truth first.
 | Ledger authority transfer and packet replay | [Handoff contract](docs/spec.md#moving-authority-between-homes), [native implementation](native/transfer.zig). Run `make native-test ledger-test`. |
 | Commit capture and hook setup | [Commit capture](docs/spec.md#commit-capture) |
 | Workspace export reader, import, restore and history queries | [Native snapshot loader](native/snapshot.zig), [ledger/snapshot.py](ledger/snapshot.py). Verify with `python3 -m unittest discover -s ledger`. |
-| What the shipped plugin does: commands, the method, roles, hosts, status | [docs/spec.md](docs/spec.md) |
-| How work is done: specs, tasks, gates, the loop, stops, amendments, its gap log | [docs/methodology.md](docs/methodology.md) (linked from the spec) |
-| How the plugin is put together | [docs/architecture.md](docs/architecture.md) |
+| What the deprecated spec plugin does: commands, the method, roles, hosts, status | [docs/spec.md](docs/spec.md) |
+| How work is done with the deprecated spec plugin: specs, tasks, gates, the loop, stops, amendments, its gap log | [docs/methodology.md](docs/methodology.md) (linked from the spec) |
+| How the deprecated plugins are put together | [docs/architecture.md](docs/architecture.md) |
 | Why a build choice was made | [docs/adr/README.md](docs/adr/README.md) |
 | Why Planar exists, for whom, in what order | [Planar PRD](https://github.com/locusipse/products/blob/main/planar/prd.md) |
-| Requirements for spec shapes in the current plugin | [Forma PRD](https://github.com/locusipse/products/blob/main/forma/prd.md) |
+| Spec shapes, which replace the spec plugin | [Forma PRD](https://github.com/locusipse/products/blob/main/forma/prd.md) |
 | The task lifecycle, loop, escalation, amendments, packets | `plugins/planar/references/` ([lifecycle](plugins/planar/references/lifecycle.md), [loop](plugins/planar/references/loop.md), [escalation](plugins/planar/references/escalation.md), [amendments](plugins/planar/references/amendments.md), [packets](plugins/planar/references/packets.md)) |
 | What differs between Claude Code and Codex | [plugins/planar/references/hosts.md](plugins/planar/references/hosts.md) |
 | Skills, agents, manifests and the marketplace catalog | `plugins/planar/`, `plugins/conductor/`, [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json); style in [project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins) |
@@ -69,9 +72,11 @@ repository. How it works: [the inbox pattern](https://github.com/locusipse/proje
 - Keep the spec plugin engine-free. If a task seems to need an engine, a database or a
   compiled format, record the gap and the evidence for it instead of building
   one ([ADR 0001](docs/adr/0001-no-engine-markdown-is-the-source-of-truth.md)).
-- Do not add a new runner or loop authoring here; Forma’s [PRD](https://github.com/locusipse/products/blob/main/forma/prd.md)
-  assigns execution to Centurion. The existing
-  run skill and workflow script stay as they are.
+- The `planar` and `conductor` plugins are deprecated
+  ([ADR 0013](docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)).
+  Add no skill, agent, profile, loop or feature to either; fix one only when
+  a project already under way needs it. Don't start a new project or run
+  with them: new specs are written with Forma, and loops run in Centurion.
 - Product content (why Planar exists, for whom, in what order, positioning)
   does not go in this public repository; it lives in the products repository.
 - Markdown specs are the source of truth. Skills and agents should cite the
