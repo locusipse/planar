@@ -251,6 +251,51 @@ class NativeLedger(unittest.TestCase):
         with closing(sqlite3.connect(path)) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (2,))
 
+    def test_original_workspace_v1_upgrade(self):
+        schema = (REFERENCE.parent / "fixtures/workspace_v1.sql").read_text()
+        for case in ("valid", "orphan", "custom", "bad-receipt"):
+            with self.subTest(case=case):
+                self.directory = self.root / case
+                self.directory.mkdir()
+                path = self.directory / "ledger.db"
+                with closing(sqlite3.connect(path)) as db:
+                    db.executescript(schema)
+                    db.execute("PRAGMA user_version=1")
+                    db.execute("INSERT INTO work_items VALUES(5,'legacy','active','[]','[]','resume','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')")
+                    db.execute("INSERT INTO links VALUES(9,5,'doc','guide','2026-12-01T00:00:00Z')")
+                    db.execute("INSERT INTO events VALUES(8,'2026-12-01T00:00:00Z','repo','main','abc','human','event',?)",
+                               (99 if case == "orphan" else 5,))
+                    if case == "custom":
+                        db.execute("CREATE INDEX custom ON events(summary)")
+                    db.commit()
+                before = path.read_bytes()
+                self.assertNotEqual(self.cli("migrate", "down", check=False).returncode, 0)
+                self.assertEqual(path.read_bytes(), before)
+                if case == "bad-receipt":
+                    pending = self.directory / "pending"
+                    pending.mkdir()
+                    receipt = pending / "invalid.json"
+                    receipt.write_text("{}")
+                    self.assertNotEqual(self.cli("history", check=False).returncode, 0)
+                    self.assertEqual(path.read_bytes(), before)
+                    self.assertTrue(receipt.exists())
+                    continue
+                if case != "valid":
+                    self.assertNotEqual(self.cli("migrate", "up", check=False).returncode, 0)
+                    self.assertEqual(path.read_bytes(), before)
+                    continue
+                self.cli("migrate", "up")
+                self.cli("migrate", "up")
+                for program in (BINARY, REFERENCE):
+                    view = json.loads(self.cli("--json", "history", program=program).stdout)
+                    self.assertEqual(view["events"][0]["id"], 8)
+                    self.assertEqual(view["work_items"][0]["id"], 5)
+                with closing(sqlite3.connect(path)) as db:
+                    self.assertEqual(db.execute("SELECT id, target FROM links").fetchall(), [(9, "guide")])
+                    self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (2,))
+                    db.execute("INSERT INTO events(time,actor,summary) VALUES('2026-12-01T00:00:00Z','worker','next')")
+                    self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_foreign_and_future_databases_untouched(self):
         self.directory.mkdir()
         path = self.directory / "ledger.db"

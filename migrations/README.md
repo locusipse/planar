@@ -4,8 +4,11 @@ Add the next numbered pair here. Each version has a SQLx
 `NNNN_description.up.sql` and `NNNN_description.down.sql`. The first two
 pairs enroll the existing workspace tables and the ledger authority tables.
 They retain existing data when applied to a marked v2 ledger. The legacy
-directory contains the Python one-time conversion for the earlier workspace
-event format.
+directory contains the one-time conversion shared by both CLIs for the earlier workspace
+event format. The binary recognizes the original workspace DDL before applying
+the conversion and numbered migrations in a single transaction. The
+[original workspace launcher](https://github.com/locusipse/workspace/blob/b4fceb5d6f98b6e717b51715f1469e7f9a02a9f5/scripts/ledger.py)
+is the source of the v1 schema fixture.
 
 A normal ledger open validates the applied prefix in `_sqlx_migrations`
 and applies pending up scripts in a write transaction. The checksum is

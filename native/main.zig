@@ -117,11 +117,17 @@ fn openLedger(c: capture.Context, path: [:0]const u8, down: bool) !Db {
     try db.exec("PRAGMA foreign_keys=ON; BEGIN IMMEDIATE");
     const ver = try db.scalar(c.a, "PRAGMA user_version", &.{});
     const marker = try db.scalar(c.a, "PRAGMA application_id", &.{});
-    if (eq(u8, ver, "0") and eq(u8, marker, "0")) {
+    const migrations = @import("migrations.zig");
+    const legacy = eq(u8, ver, "1") and eq(u8, marker, "0");
+    if (legacy) {
+        if (down) return error.NoAppliedMigration;
+        try migrations.prepareLegacy(c, db);
+    } else if (eq(u8, ver, "0") and eq(u8, marker, "0")) {
         const tables = try db.scalar(c.a, "SELECT count(*) FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'", &.{});
         if (!eq(u8, tables, "0")) return error.UnrecognizedLedger;
     } else if (!eq(u8, ver, "2") or !eq(u8, marker, "1347178066")) return error.UnsupportedLedger;
-    try @import("migrations.zig").run(c, db, down);
+    try migrations.run(c, db, down);
+    if (legacy) try migrations.finishLegacy(db);
     return db;
 }
 // Resolve symlinked parents even when the final database has not been created.
@@ -136,7 +142,7 @@ fn run(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(c.a);
     const out = std.Io.File.stdout();
     if (args.len == 2 and eq(u8, args[1], "--help")) return out.writeStreamingAll(c.io, usage);
-    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.3\n");
+    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.4\n");
     const o = try Options.parse(args[1..]);
     var mutation = if (o.work_cmd) |cmd| try work.parse(c.a, cmd, o.work_argv) else null;
     const cwd = try std.process.currentPathAlloc(c.io, c.a);

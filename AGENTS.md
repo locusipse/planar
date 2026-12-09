@@ -22,7 +22,7 @@ Find the area you're touching and read that source of truth first.
 | If the work is about… | Read first |
 |---|---|
 | Standalone executable and toolchain | [Native CLI](docs/spec.md#standalone-executable), [Zig standards](https://github.com/locusipse/project-standards/blob/main/zig/README.md). Run `make native-test ledger-test` (including SQLFluff, Zig fmt and ZLint); `make check-zig-latest` checks the release pin online. |
-| SQL schema changes | [Migration catalog](migrations/README.md), [shared SQL standard](https://github.com/locusipse/project-standards/blob/main/general/sql-migrations.md). Run `make sqlx-test` for cross-client apply/revert. |
+| SQL schema changes | [Migration catalog](migrations/README.md), [shared SQL standard](https://github.com/locusipse/project-standards/blob/main/general/sql-migrations.md). Run `make sqlx-test` for cross-client apply/revert. The historical workspace DDL in `ledger/fixtures/workspace_v1.sql` identifies original v1 databases during native upgrades. |
 | Local work ledger, migration and command contracts | [Local CLI](docs/spec.md#local-work-ledger). Run `python3 -m unittest discover -s ledger`. |
 | Commit capture and hook setup | [Commit capture](docs/spec.md#commit-capture) |
 | Workspace export reader and history queries | [ledger/snapshot.py](ledger/snapshot.py). Verify with `python3 -m unittest discover -s ledger`. |
