@@ -1,16 +1,10 @@
 name: Ledger verification
+# Runs only by hand (Actions tab, or `gh workflow run ledger.yml --ref <branch>`).
+# No pull request or schedule trigger, by policy: automatic runs flood the
+# feedback loop of the agents and people working on a branch with
+# notifications. The gates run locally before work is reported done
+# (see AGENTS.md); the upstream Zig freshness check is `make check-zig-latest`.
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/ledger.yml'
-      - '.zig-version'
-      - '.sqlfluff'
-      - 'ledger/**'
-      - 'migrations/**'
-      - 'native/**'
-      - 'Makefile'
-  schedule:
-    - cron: '18 9 * * *'
   workflow_dispatch:
 
 permissions:
