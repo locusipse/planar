@@ -36,8 +36,9 @@ Centurion.
 - Projects and runs already under way with the plugins may finish with
   them. No new skill, agent, profile, loop or feature is added to either
   plugin; a fix lands only when a project under way needs it.
-- The plugins are removed in a later change. When is the owner's decision
-  ([Forma open questions](https://github.com/locusipse/products/blob/main/forma/open-questions.md#shapes)).
+- The plugins are uninstalled from the owner's hosts once the runs under
+  way finish, and removed from this repository once Centurion has built the
+  same feature and the two have been compared (owner, 2026-12-09).
 
 ADRs 0001 to 0010 describe the plugins and stay as they are until then.
 
