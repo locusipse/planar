@@ -31,7 +31,7 @@ each ledger. The commands operate on one local SQLite database.
 
 ### Standalone executable
 
-For published macOS and Linux ARM64 builds, follow the [installation guide](../README.md#install-the-standalone-cli).
+For published macOS and Linux ARM64 builds, follow the [installation guide](../README.md#getting-started).
 To build from source, use the latest stable Zig version pinned in [.zig-version](../.zig-version): run `git submodule update --init` once (etcli, the argument parser, is the `extern/etcli-zig` submodule), then `make native`. The host artifact is
 `zig-out/native/planar`. For Linux ARM64 use
 `make native TARGET=aarch64-linux-musl` and copy

@@ -47,6 +47,9 @@ Find the area you're touching and read that source of truth first.
 | Formal models (TLA+) of routing, spec gates, task lifecycle | [docs/formal/README.md](docs/formal/README.md) |
 | Planar's working spec set, whose IDs the references cite | `~/.planar/projects/planar/`, outside the repository ([spec](docs/spec.md#where-the-working-specs-live)) |
 | Git, commits, PRs | [project-standards/general/git.md](https://github.com/locusipse/project-standards/tree/main/general) and [Commits](#commits) below |
+| Installing the deprecated plugins; ledger and evaluation development commands | [docs/guides/plugin-installation.md](docs/guides/plugin-installation.md), [docs/guides/development.md](docs/guides/development.md) |
+| The original Planar and its archive | [docs/history.md](docs/history.md) |
+| Release notes; contributing from outside | [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Raising a need, handing off work, or items addressed to this repository | [Planar's inbox](https://github.com/locusipse/products/tree/main/planar/inbox), per [the inbox pattern](https://github.com/locusipse/project-standards/blob/main/general/inbox.md) |
 
 Register every new top-level doc in this table or from a linked document.
