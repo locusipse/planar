@@ -99,7 +99,7 @@
     },
     {
       "path": "references/loop.md",
-      "sha256": "875bfea713e01b465b939a565c0bafa49f2c5c4043361200c4f480eb61a4b2df"
+      "sha256": "65dc45179145d616267077882fd79c96d66f595826b64fab6a180a5ce4c45db3"
     },
     {
       "path": "references/packets.md",
@@ -119,7 +119,7 @@
     },
     {
       "path": "references/settings.md",
-      "sha256": "aa7c048ccc8637f9fdd992defa60c58221193f2a50dc5495f336b5aa23101c3a"
+      "sha256": "ea00ce898f44f4ad89da3b75e2a9080894617d54ef3d78b8094bab63467e65c5"
     },
     {
       "path": "references/spec-review.md",
@@ -179,12 +179,12 @@
     },
     {
       "path": "skills/run/SKILL.md",
-      "sha256": "cd5fee029250f719886b49326aed980f9ea9f36acd7f5c38bb1853d99e4ea266"
+      "sha256": "6a7967a64b884c50273b7e9f7ccb695d5ecbdbec18f15b801c96306d9b1b876f"
     },
     {
       "path": "workflows/run.js",
       "sha256": "fcdd69baa2f2262e5d5ebe2736108b860abe6018c39b807553a0059e1810f8a6"
     }
   ],
-  "sha256": "00815f4763fd541aa3a27a22b46c29232b6c991b1848fcd316d0ad46881718f3"
+  "sha256": "c1119f7de5e560be3cd5eef2fe3da32a607d43ad11f24b387e13568e4d430b72"
 }

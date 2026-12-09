@@ -4,7 +4,7 @@ The single step-by-step description of the execution loop: how approved
 tasks are taken in rounds through mapping, coding, checks, review and
 approval, and what is written at each step. Every driver follows it, in both
 orchestration modes. Implements PRD-N6, PRD-R18, PRD-R27, PRD-R31, PRD-R32, PRD-R34, PRD-R35, PRD-R51 and PRD-R52,
-TS-9.9, TS-24.10, TS-7.3, TS-7.5 to TS-7.8, TS-7.6, TS-7.9 to TS-7.11, TS-9.8, TS-23.10, TS-23.15, TS-24.8, TS-8 (TS-8.1 to TS-8.15), TS-9.2 to TS-9.4, TS-9.7, TS-17.10, TS-17.4 to TS-17.6, TS-17.8, TS-17.12 to TS-17.16, TS-18.3, TS-18.5 to TS-18.7, TS-20.1, TS-20.3, TS-20.6 to TS-20.10, TS-3.3, TS-5.4, TS-11.4, TS-21.5, TS-21.6, TS-19 (TS-19.1 to TS-19.9), TS-19.11 to TS-19.13, TS-12, TS-23.4, TS-23.11, TS-23.14, TS-23.16, TS-24.9, TS-26.5, TS-9.10
+TS-9.9, TS-24.10, TS-7.3, TS-7.5 to TS-7.8, TS-7.6, TS-7.9 to TS-7.11, TS-9.8, TS-23.10, TS-23.15, TS-24.8, TS-8 (TS-8.1 to TS-8.15), TS-9.2 to TS-9.4, TS-9.7, TS-17.10, TS-17.4 to TS-17.6, TS-17.8, TS-17.12 to TS-17.16, TS-18.3, TS-18.5 to TS-18.7, TS-20.1, TS-20.3, TS-20.6 to TS-20.10, TS-3.3, TS-4.9, TS-5.4, TS-11.4, TS-21.5, TS-21.6, TS-19 (TS-19.1 to TS-19.9), TS-19.11 to TS-19.13, TS-12, TS-23.4, TS-23.11, TS-23.14, TS-23.16, TS-24.9, TS-26.5, TS-9.10
 and the reference layout entries LAY-1.5.8, LAY-3.8, LAY-3.29, LAY-3.30, LAY-3.32, LAY-11.1 and LAY-11.2.
 
 This file gives the order of the steps and the rules that belong to the loop
@@ -525,17 +525,19 @@ that does not, do no step of the loop; stop and say which.
    the spec set, or by the run skill if it does not exist yet, according to
    the policy's `worktree` rule:
    - `project`: use the selected named worktree under the parent resolved by
-     settings (TS-4.7, TS-19.10); default `worktrees/wt-<project>/` on
-     `planar/<project>`, cut from the checked-out commit. Record its canonical
-     path, branch, repository identity and base before dispatch. Explicitly
-     selected siblings require distinct names and branches. Reject collisions,
+     settings (TS-4.7, TS-19.10); default `worktrees/wt-<project>/` on the
+     branch settings resolve from `worktree_branch` (TS-4.9; `feat/<project>`
+     by default), cut from the checked-out commit. Record its canonical path,
+     branch, repository identity and base before dispatch. Explicitly selected
+     siblings require distinct names and branches. Reject collisions,
      unregistered or nonmatching directories and overlap with scratch, specs,
      another worktree or the repository checkout before mutation. Resume the
-     verified recorded path and branch, including legacy `<project>/worktree/`;
-     report configuration changes without moving or creating a duplicate.
-     Multiple names do not change round isolation or authorize concurrent
-     writers. If the repository's checkout has uncommitted changes, the operator is asked first, because those
-     changes will not be in the worktree.
+     verified recorded path and branch, including legacy `<project>/worktree/`
+     and a recorded `planar/<project>` branch, which is not renamed; report
+     configuration changes without moving or creating a duplicate. Multiple
+     names do not change round isolation or authorize concurrent writers. If
+     the repository's checkout has uncommitted changes, the operator is asked
+     first, because those changes will not be in the worktree.
    - `none`: the repository's own checkout on its current branch. When the
      project's run first starts, that is, when no task directory exists yet,
      the run does not start if that tree has uncommitted changes outside the

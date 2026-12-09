@@ -15,7 +15,7 @@ it before the affected action.
 If a file you read, this skill included, comes back truncated, read the rest in ranges until you have read it whole, and act on no part before that. The run's stops are in section 3, "Opening checks", and section 5, "When the run needs the operator, or reaches a stop point", and a refusal of the opening checks writes nothing.
 
 Provenance: implements PRD-R16, PRD-R18, PRD-R19, PRD-R23, PRD-R26, PRD-R27, PRD-R28, PRD-R31, PRD-R32, PRD-R33, PRD-R34, PRD-R35, PRD-R50, PRD-R51, PRD-R52 and PRD-N6;
-TS-3.2, TS-4.2, TS-4.5, TS-4.6, TS-4.8, TS-6.3, TS-7.2, TS-7.3, TS-7.6, TS-7.7, TS-7.8, TS-23.15, TS-24.8, TS-24.9, TS-12, TS-19.11, TS-26.5, TS-8.6 to TS-8.8,
+TS-3.2, TS-4.2, TS-4.5, TS-4.6, TS-4.8, TS-4.9, TS-6.3, TS-7.2, TS-7.3, TS-7.6, TS-7.7, TS-7.8, TS-23.15, TS-24.8, TS-24.9, TS-12, TS-19.11, TS-26.5, TS-8.6 to TS-8.8,
 TS-8.10 to TS-8.15, TS-9.1, TS-9.2, TS-9.3, TS-9.4, TS-9.5, TS-9.7, TS-9.9, TS-24.10, TS-17.2, TS-17.4, TS-17.5, TS-17.6, TS-17.7, TS-17.8, TS-17.10, TS-17.11, TS-17.13, TS-18.5 to TS-18.7, TS-19.1 to TS-19.4, TS-19.12, TS-19.13,
 TS-11.4, TS-27.1, TS-19.5 to TS-19.7, TS-19.9, TS-20.1 to TS-20.10, TS-21.6, TS-21.1, TS-21.2, TS-21.5, TS-7.9 and TS-23 (TS-23.16); layout
 entry LAY-1.3.5.
@@ -219,21 +219,21 @@ round", items 3 to 5, and the `worktree` rule in
    If not, stop and say so.
 3. Under `worktree: project`, resolve the parent as settings specifies
    (TS-4.7); refuse invalid configuration and collisions before mutation.
-   Select `wt-<project>` and branch `planar/<project>` by default. Another
-   `wt-*` name and distinct branch require explicit selection. Reject overlap
-   with scratch, specs, another worktree or the repository checkout, and reject
-   unregistered or nonmatching directories. Record the canonical path, branch,
-   repository identity and base before dispatch (TS-19.10).
+   Select `wt-<project>` by default, on the branch settings' "Worktree branch
+   resolution" gives (TS-4.9; `feat/<project>` by default). Another `wt-*` name
+   and distinct branch require explicit selection. Reject overlap with scratch,
+   specs, another worktree or the repository checkout, and reject unregistered
+   or nonmatching directories. Record the canonical path, branch, repository
+   identity and base before dispatch (TS-19.10).
    - On resume verify and use the recorded path and branch, including legacy
-     `<project>/worktree/`. Report a changed configured parent; do not move
-     the tree or create a duplicate.
+     `<project>/worktree/` and a `planar/<project>` branch, which is not renamed.
+     Report a changed configured parent; do not move the tree or create a duplicate.
    - For a new tree, check `git -C "<repository>" status --porcelain`. If
      it prints anything, ask the operator first, naming the paths; those
      changes will not be in the worktree. Continue only on a yes. Create the
-     selected tree from the checked-out commit with `git worktree add`,
-     quoting the resolved path. If the branch or path collides, stop and
-     report it; remove nothing. Multiple names do not change round isolation
-     or authorize simultaneous writers.
+     selected tree on that branch from the checked-out commit with
+     `git worktree add -b "<branch>"`, quoting the resolved path. If the branch
+     or path collides, stop and report it; remove nothing. Multiple names do not change round isolation or authorize simultaneous writers.
 4. Under `worktree: none`, the working tree is the repository's own
    checkout on its current branch. When the project directory has no
    `tasks/` directory yet, run `git -C "<repository>" status --porcelain`;

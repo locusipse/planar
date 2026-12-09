@@ -206,7 +206,10 @@ Execution does not start without both.
 ## Phase 2: execution
 
 By default the work is done in a git worktree for the project, on its own
-branch. A policy can instead select the repository checkout and can leave
+branch. The branch is `feat/<project>` unless the `worktree_branch` setting
+names another, at the top level or for the project. A tree already recorded
+on a branch, such as the earlier default `planar/<project>`, keeps it. A
+policy can instead select the repository checkout and can leave
 changes uncommitted. Which stages run depends on the
 project's **profile**. The steps below are the ones every profile has; the
 basic profiles add two before them:

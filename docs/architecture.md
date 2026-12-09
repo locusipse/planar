@@ -180,6 +180,8 @@ Settings cover:
 - which orchestration mode and which profile to use;
 - whether runs may be autonomous, and how many decisions an autonomous run
   may take for the operator;
+- the parent directory of the managed worktrees and the template for their
+  branch name, at the top level and per project;
 - policies;
 - per project: its profile, its policy, any extra spec review lenses, and
   replication.
@@ -187,10 +189,15 @@ Settings cover:
 A **policy** is a named set of rules for what is allowed. The first rules
 are whether each approved task is committed and where the work is done. The
 built-in `default` policy commits each approved task, without pushing, and
-does the work in a selected named git worktree on its own branch. Its parent
+does the work in a selected named git worktree on its own branch. The branch is
+named by the `worktree_branch` setting, `feat/<project>` by default, with
+`<project>` replaced by the project name. A project's own value wins over the
+top-level one, and a bad value is reported and the default used. Its parent
 resolves from project `worktrees_dir`, global `worktrees_dir`, then the project
 directory’s `worktrees/`; the default child is `wt-<project>`. Recorded trees,
-including legacy `worktree/`, are resumed without an implicit move. A project can name a different policy, for example
+including legacy `worktree/`, are resumed on their recorded path and branch,
+without an implicit move or rename, so a tree already on `planar/<project>`
+keeps that branch. A project can name a different policy, for example
 one that works in the repository's own checkout. Planar never merges or
 pushes; the operator does. A host or system reminder that asks for
 attribution, such as a `Co-Authored-By` trailer, never overrides a
