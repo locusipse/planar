@@ -10,8 +10,8 @@ references are to Planar at `48fafb8`.
 |---|---|---|---|
 | TS-1 | PRD-R6 | The build, below. | A missing submodule stops `make native` and names `extern/etcli-zig`. A failed Zig build fails the make target with Zig's error. |
 | TS-2 | PRD-R1, PRD-R2, PRD-R5 | The command tree, below: 27 leaf commands, each declared from today's rules. | A command line the tree rejects is an etcli parse error: one line on stderr, exit 2. |
-| TS-3 | PRD-R2, PRD-R5 | Running, exit codes and messages, below. | A handler error prints `error: planar: <ErrorName>` and exits 1, as today. |
-| TS-4 | PRD-R3, PRD-R4 | The context and attaching handlers, below. | A handler file without `cmd` or `run`, or with a `.run` in its `cmd`, fails at compile time. |
+| TS-3 | PRD-R2, PRD-R5 | Running, exit codes and messages, below. | A parse error prints etcli's one line and exits 2. A handler error prints `error: planar: <ErrorName>` and exits 1, as today. |
+| TS-4 | PRD-R3, PRD-R4 | The context and calling the handlers, below. | A leaf without a line in `runCommand`, or a line that passes another leaf's arguments, fails at compile time. |
 | TS-5 | PRD-R2, PRD-R4 | The shared steps, as domain code, below. | Errors from these steps propagate unchanged, so their names and exit codes don't change. |
 | TS-6 | PRD-R1, PRD-R2, PRD-R4 | The work verbs keep `work.Args` and `work.execute`; `work.parse` goes, below. | `execute` returns the same errors as today. |
 | TS-7 | PRD-R4 | Handler files and domains, below. | — |
@@ -55,7 +55,7 @@ references are to Planar at `48fafb8`.
 
 The root is `planar`, with three root flags inherited by every command:
 `--directory` (`.path`), `--database` (`.path`) and `--json` (`.bool`,
-default `false`). The `verb` helper of TS-4 adds a flag group `ledger`
+default `false`). The `leaf` helper of TS-4 adds a flag group `ledger`
 (`.required_exactly_one`, `--directory`, `--database`) to every leaf. A
 group declared on the root is checked only at the root (SPEC-GROUP-1), so
 each leaf needs its own. Each row below declares, as etcli flags and
@@ -103,18 +103,25 @@ ledger give them today.
 
 ### TS-3: running, exit codes and messages
 
-- `main` calls `cli.run` with:
-  - the default `ExitCodes` (parse error 2, handler error 1), which match
-    today's (`main.zig:260`);
-  - `version = "planar 0.1.0-native.6"` (SPEC-RUN-2: it prints the text
-    and a newline);
-  - an `onHandlerError` that writes `error: planar: <ErrorName>\n` to
-    stderr and returns null, for exit 1. Today `std.log.err` prints the
-    same text (`main.zig:258`).
-- `main` exits with the code `cli.run` returns.
-- `umask(0o077)` stays the first statement of `main`.
+`run(ctx, argv, stderr)` in `main.zig` returns the exit code, in this
+order. The codes match today's (`main.zig:260`).
 
-### TS-4: the context and attaching handlers
+1. **Version.** A lone `--version` (`argv.len == 2`) prints
+   `planar 0.1.0-native.6` and a newline and returns 0, as today
+   (`main.zig:166`). It is the one argument check [STD] allows by hand.
+2. **Parsing.** `cli.parse(root, argv, &detail)`. A parse error is printed
+   with `cli.formatError` (`error: <kind>…`, one line) and returns 2.
+3. **Help.** A `.help` result is printed with `cli.writeHelp(root, path,
+   ctx.out)` and returns 0. That covers `--help` anywhere, a bare
+   `planar`, and a bare `planar migrate`.
+4. **A match.** `runCommand(ctx, command)`. Any error it returns prints
+   `error: planar: <ErrorName>\n` to stderr and returns 1. Today
+   `std.log.err` prints the same text (`main.zig:258`).
+
+`main` sets `umask(0o077)` first, builds the context, calls `run`, flushes
+both writers and exits with the code.
+
+### TS-4: the context and calling the handlers
 
 - **`native/context.zig`** defines `Context`, which holds the process
   resources:
@@ -126,16 +133,18 @@ ledger give them today.
   Root flags are not in the context. Every handler reads them from its
   args, as inherited fields: `args.directory`, `args.database`,
   `args.json`.
-- **`main`** builds one `Context` and passes it to `cli.run` through
-  etcli's handler-context support (P-2, A-2). There is no file-scope
-  variable.
-- **The helpers in `main.zig`:**
-  - `verb(prefix, file)` attaches a handler file. It sets `.run` with the
-    P-2 handler wrapper and calls `cli.castArgs(root, prefix ++ .{file.cmd.name}, …)`,
-    building that path from the same names that place the verb in the
-    tree. It also appends the `ledger` group of TS-2.
-  - `group(template, files)` builds `migrate`, as in etcli's
-    `examples/organized/main.zig`.
+- **`main`** builds one `Context` on its stack and passes it to `run`, and
+  `run` passes it to `runCommand`. There is no file-scope variable.
+- **The tree** holds each handler file's `cmd`, passed through
+  `leaf(file.cmd)`, which appends the `ledger` group of TS-2. It sets no
+  `.run`. `migrate` is a plain group command with the two `migrate.zig`
+  leaves.
+- **`runCommand(ctx, command)`** switches on `cli.ResultUnion(root)`, with
+  one line per leaf (27):
+  `.claim => |args| try handlers.claims.lease.claim.run(ctx, args)`. The
+  switch is exhaustive, so a leaf without a line doesn't compile, and a
+  `run` given another leaf's arguments fails on a missing field. This is
+  the pattern of etcli's `examples/organized/main.zig` after etcli-zig#20.
 - **The tree is checked at compile time:** `comptime { cli.validate(root); }`.
 
 ### TS-5: the shared steps, as domain code

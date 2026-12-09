@@ -36,10 +36,11 @@ TEST-C1 to TEST-C3.
   `run()`. Parsing and dispatch are unchanged; every test passes as
   before. This makes T-004's diff the parsing change alone.
 - **T-004: the tree and the handlers.**
-  - Move the submodule to the P-2 commit.
+  - Move the submodule to the P-2 commit, the merge of etcli-zig#20.
   - Write `handlers/` and `handlers.zig`, each handler file with its parse
     test, and rewrite `main.zig` (TS-2, TS-3, TS-4).
-  - Delete `usage`, `Options`, `run` and `work.parse` (TS-6).
+  - Delete `usage`, `Options` and `work.parse` (TS-6), and replace
+    today's `run()` with the `run` of TS-3.
   - In `test_cli.py`, add TEST-3 to TEST-6 and the one-line stderr of
     TEST-2.
   - TEST-6 depends on O-1.
@@ -54,7 +55,7 @@ TEST-C1 to TEST-C3.
 
 ```mermaid
 flowchart LR
-  P2["P-2 etcli: handler context"] --> T4
+  P2["P-2 etcli: cli.writeHelp"] --> T4
   T1["T-001 build"] --> T4
   T2["T-002 contract tests"] --> T3["T-003 shared steps out"]
   T3 --> T4["T-004 tree and handlers"]
@@ -104,10 +105,10 @@ Checked by script over the five documents:
 | Example | Wrong implementation | Caught by |
 |---|---|---|
 | S-1 | A thin wrapper keeps `Options.parse` and feeds etcli's rest field to it. | TEST-1: the `Options` grep and the *Detect:* search. |
-| S-2 | Usage errors are mapped to exit 1 through `onHandlerError`. | TEST-2 asserts 2 exactly. Today's tests only check non-zero, which is why T-002 comes first. |
+| S-2 | Parse errors fall through to the handler-error path and exit 1. | TEST-2 asserts 2 exactly. Today's tests only check non-zero, which is why T-002 comes first. |
 | S-2 | `--status` is declared `.string`, so `--status bogus` reaches SQL. | TEST-7: today's invalid-status test, plus etcli's choice check. |
 | S-2 | The `ledger` group is put on the root only, so a missing `--directory` passes parsing and fails later with exit 1. | TEST-2's missing-ledger case asserts 2. |
-| S-3 | `version = "0.1.0-native.6"` with the name prepended, or `planar planar …`. | TEST-3's exact `--version` output. |
+| S-3 | The version is written without `planar`, or without its newline. | TEST-3's exact `--version` output. |
 | S-4 | Root flags are parsed only before the verb. | TEST-4's first command line. |
 | S-5 | A file-scope `var ctx` is kept "for now". | TEST-8's `var` grep. |
 | S-6 | Handler files without tests, relying on `test_cli.py`. | TEST-9's per-file count. |
@@ -117,6 +118,7 @@ Checked by script over the five documents:
 ### Open at review
 
 - **O-1:** empty positionals. Decided by the owner before T-004.
-- **A-1, A-2:** the pin sequence and P-2's handler shape. Confirm at review.
+- **A-1:** the pin sequence: etcli's `main` until v0.3.0 is tagged.
+  Confirm at review. A-2 is withdrawn.
 - **P-1 and P-2 are separate work** in project-standards and etcli-zig.
   This spec lists them but doesn't specify them.

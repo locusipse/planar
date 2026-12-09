@@ -11,7 +11,10 @@
   `69ccefe`.
 - **[STD]** project-standards
   [`zig/docs/cli.md`](https://github.com/locusipse/project-standards/blob/main/zig/docs/cli.md)
-  at `25030bd`.
+  at `25030bd`, as amended by
+  [project-standards#29](https://github.com/locusipse/project-standards/pull/29):
+  programs with handler files parse with `cli.parse` and call their
+  handlers themselves.
 - **[OWN]** The owner's decisions of 2026-12-09, in the workspace session
   that wrote this spec:
   - Planar's Makefile drives a `build.zig` and `build.zig.zon`.
@@ -19,7 +22,12 @@
     is reserved for locusipse repositories the organization controls,
     pinned by the submodule. SQLite stays under `vendor/`. This becomes a
     project-standards rule for every repository.
-  - etcli passes a context to handlers before Planar moves.
+  - The context belongs to Planar, and etcli doesn't carry it. Planar
+    parses with `cli.parse` and calls its handlers itself with its own
+    context. etcli adds only `cli.writeHelp`, for help on a runtime path
+    ([etcli-zig#20](https://github.com/locusipse/etcli-zig/pull/20)). This
+    replaces an earlier choice to add context support to etcli
+    (etcli-zig#19, closed).
   - Planar pins etcli v0.2.0's line now and moves to v0.3.0 once it is
     tagged.
   - The handler-file layout in [STD] is confirmed as written.
@@ -53,28 +61,25 @@ etcli-zig v0.3.0 tag waits until this move is done [OWN].
 |---|---|---|
 | D-1 | etcli-zig is a git submodule at `extern/etcli-zig`, pinned by the submodule commit. SQLite stays vendored under `native/vendor/`. | [OWN] |
 | D-2 | A root `build.zig` and `build.zig.zon` build the executable. The Makefile drives them; `make native`, `make native TARGET=…` and `make native-test` keep their names and output paths. | [OWN] |
-| D-3 | Handlers get their context from etcli's handler-context support, a prerequisite change in etcli-zig (P-2). No file-scope context variable. | [OWN] |
-| D-4 | The submodule pins `v0.2.0` for the build (T-001), then the etcli commit that adds handler-context support (T-004), then `v0.3.0` once Planar's move is done and it is tagged (T-007). | [OWN]; see A-1 |
+| D-3 | `main.zig` parses with `cli.parse` and calls each handler file's `run(ctx, args)` through an exhaustive switch, with a context `main` builds. Help is printed with `cli.writeHelp` (P-2) and parse errors with `cli.formatError`. No `cli.run`, no `cli.handler`, no file-scope context variable. | [OWN]; [STD] as amended |
+| D-4 | The submodule pins `v0.2.0` for the build (T-001), then the etcli commit that adds `cli.writeHelp` (T-004), then `v0.3.0` once Planar's move is done and it is tagged (T-007). | [OWN]; see A-1 |
 | D-5 | The handler-file layout of [STD] §Handler files is followed as written. | [OWN] |
 
 ### Assumptions
 
-- **A-1.** The owner chose "v0.2.0 now, v0.3.0 later" and "context support
-  in etcli first". v0.2.0 has no context support, so the build lands on
-  v0.2.0 and the handlers move the pin to the first etcli commit on `main`
-  that has it (D-4). That keeps both the hold on v0.3.0 and the order.
-  Confirm at review.
-- **A-2.** P-2 gives a handler a typed context pointer from `cli.run`, so
-  [STD]'s handler signature `run(ctx: *Context, args: anytype) !void` stays
-  as written. If P-2 lands with another shape, TS-4 follows it and this
-  version is amended.
+- **A-1.** The owner chose "v0.2.0 now, v0.3.0 later". v0.2.0 has no
+  `cli.writeHelp`, so the build lands on v0.2.0, and the handlers move the
+  pin to the etcli commit on `main` that adds it (D-4). That keeps the hold
+  on v0.3.0, though etcli's guide says consumers pin a tag. Confirm at
+  review, or tag v0.3.0 once etcli-zig#20 merges.
+- **A-2.** Withdrawn: it assumed etcli would pass the context (D-3).
 
 ### Prerequisites outside this repository
 
 | ID | Prerequisite | Blocks |
 |---|---|---|
 | P-1 | project-standards: the `extern/` and `vendor/` rule from D-1, as a standard for every repository. | Nothing in the code; T-001 cites it once it exists. |
-| P-2 | etcli-zig: handlers receive a context from the runner. Specified and merged in etcli-zig. | T-004 |
+| P-2 | etcli-zig: `cli.writeHelp(root, path, writer)` ([etcli-zig#20](https://github.com/locusipse/etcli-zig/pull/20)). | T-004 |
 | P-3 | etcli-zig: tag v0.3.0, after T-006 merges. | T-007 |
 
 ### Open questions
@@ -99,8 +104,8 @@ where PRD-R2 lists a difference.
 |---|---|---|---|
 | PRD-R1 | `native/` parses its command line only through etcli. It has no hand-written argument loop, `argv` indexing, comparison of arguments, or usage text. | [B1] [STD] §Parse arguments with etcli | S-1 |
 | PRD-R2 | Every command line that works today gives the same stdout, the same ledger contents and exit 0. Every command line rejected today is still rejected: exit 2 for a usage error, 1 for any other failure. A handler failure prints `error: planar: <ErrorName>` to stderr, as today. Differences, each pinned by a check: `--help` output is generated; usage errors print etcli's one-line error instead of the usage text; root flags (`--directory`, `--database`, `--json`) are also accepted after a work verb; a bare `planar` or `planar migrate` prints help and exits 0 instead of 2 (SPEC-PARSE-6); O-1. | [CODE] `main.zig:255-261`; [OWN] | S-2, S-3, S-4 |
-| PRD-R3 | `native/main.zig` holds only the configuration (name, version, umask), the root `cli.Cmd` with `comptime { cli.validate(root); }`, and `pub fn main`, which builds the context, calls `cli.run` and exits with its code. | [B2] [STD] §What main.zig holds | S-5 |
-| PRD-R4 | Each of the 27 leaf commands lives in a handler file under `native/handlers/<domain>/`. Each file exports `cmd` without `.run` and `run(ctx, args)`; `native/handlers.zig` groups them; a helper in `main.zig` attaches them. `claim`, `renew`, `release` and `complete` share one file. Handlers are thin and get process resources only through the context, never a global. | [B3] [STD] §Up to three verbs, §Handler files; D-3, D-5 | S-5, S-6 |
+| PRD-R3 | `native/main.zig` holds only the configuration (name, version, umask), the root `cli.Cmd` with `comptime { cli.validate(root); }`, the `leaf` helper, `runCommand` (the switch that calls the handler files), `run` (the `--version` check, `cli.parse`, help, errors and exit codes), and `pub fn main`, which builds the context, calls `run` and exits with its code. | [B2] [STD] §What main.zig holds | S-5 |
+| PRD-R4 | Each of the 27 leaf commands lives in a handler file under `native/handlers/<domain>/`. Each file exports `cmd` without `.run` and `run(ctx, args)`; `native/handlers.zig` groups them; an exhaustive switch in `main.zig` calls them. `claim`, `renew`, `release` and `complete` share one file. Handlers are thin and get process resources only through the context, never a global. | [B3] [STD] §Up to three verbs, §Handler files; D-3, D-5 | S-5, S-6 |
 | PRD-R5 | `planar --version` prints `planar 0.1.0-native.6` and exits 0. `planar --help`, and `--help` on any command, prints generated help and exits 0. | [CODE] `main.zig:166`; [STD] | S-3 |
 | PRD-R6 | The build gets etcli from the `extern/etcli-zig` submodule through `build.zig.zon`. A fresh clone builds after `git submodule update --init`. `make native` writes `zig-out/native/planar`, and `make native TARGET=aarch64-linux-musl` writes `zig-out/aarch64-linux-musl/planar`, each with SQLite inside. The by-hand workflow checks out the submodule. | D-1, D-2; [CODE] `Makefile`, `ledger.yml` | S-7 |
 | PRD-R7 | Each handler file is tested in Zig by parsing a real command line with `cli.parse`. Run tests on a temporary ledger cover each domain. Both run under `make native-test`. | [STD] §Handler files, "Test a handler" | S-6 |
@@ -141,7 +146,7 @@ where PRD-R2 lists a difference.
 
 - **Given** the branch after T-005.
 - **When** the `zig:cli-handlers` *Detect:* search of [STD] runs.
-- **Then** it prints `native/main.zig: on etcli, 1 .run in main.zig`; that one line is the helper.
+- **Then** it prints `native/main.zig: on etcli, 0 .run in main.zig`.
 - **And** review finds:
   - in `main.zig`, only PRD-R3's three parts;
   - 27 leaf commands, all attached from `handlers/`;

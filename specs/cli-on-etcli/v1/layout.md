@@ -16,7 +16,7 @@ serves.
 | LAY-4 | `build.zig.zon` (new) | Package name, `minimum_zig_version`, the `etcli` path dependency, `paths`. | TS-1 |
 | LAY-5 | `Makefile` (changed) | Generated inputs as today; `native` runs `zig build`; `native-test` adds `zig build test`. | TS-1, TS-8 |
 | LAY-6 | `.github/workflows/ledger.yml` (changed) | Checks out submodules. Still `workflow_dispatch` only. | TS-1 |
-| LAY-7 | `native/main.zig` (changed) | Configuration, the root `cli.Cmd` and its `comptime` check, the `verb` and `group` helpers, `onHandlerError`, and `pub fn main`. No `usage`, `Options`, `run`, `openLedger` or `canonical`. | TS-2, TS-3, TS-4, PRD-R3 |
+| LAY-7 | `native/main.zig` (changed) | Configuration, the root `cli.Cmd` and its `comptime` check, the `leaf` helper, `runCommand`, `run` (version, parse, help, errors, exit codes) and `pub fn main`. No `usage`, `Options`, `openLedger` or `canonical`, and no `cli.run`, `cli.handler` or file-scope variable. | TS-2, TS-3, TS-4, PRD-R3 |
 | LAY-8 | `native/context.zig` (new) | `Context`: `capture.Context`, the stdout writer, the current directory. | TS-4 |
 | LAY-9 | `native/session.zig` (new) | `paths`, `open` (formerly `openLedger`), `drain`, `canonical`. No etcli. | TS-5 |
 | LAY-10 | `native/output.zig` (new) | `workResult`, `path` and `rows` rendering. No etcli. | TS-5 |
