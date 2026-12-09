@@ -1,3 +1,6 @@
+//! Reads a workspace export, validates each table and column, and loads it
+//! into the ledger for import and restore; also computes the payload digest
+//! the Python client records. It never writes an export.
 const std = @import("std");
 const Db = @import("sqlite.zig").Db;
 const Context = @import("capture.zig").Context;

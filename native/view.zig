@@ -1,3 +1,6 @@
+//! Human-readable output: prints work items, problems and events to stdout,
+//! and adds pull request state problems found through `gh`. It never writes
+//! to the ledger.
 const std = @import("std");
 const Context = @import("capture.zig").Context;
 const V = std.json.Value;

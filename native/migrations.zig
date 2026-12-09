@@ -1,3 +1,7 @@
+//! Applies and reverts the embedded SQL migrations, and prepares and finishes
+//! the upgrade of a legacy workspace database. The migration scripts come from
+//! the embedded migration catalog; this module only runs them and records them
+//! in `_sqlx_migrations`.
 const std = @import("std");
 const catalog = @import("migration_catalog");
 const Db = @import("sqlite.zig").Db;

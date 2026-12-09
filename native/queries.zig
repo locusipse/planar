@@ -1,3 +1,6 @@
+//! Read-side queries: the list and history JSON documents, the case-folded
+//! text search over them, and writing exports and results to a file. It never
+//! changes the ledger.
 const std = @import("std");
 const Context = @import("capture.zig").Context;
 const Db = @import("sqlite.zig").Db;

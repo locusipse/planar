@@ -1,3 +1,5 @@
+//! The extern declarations for the vendored SQLite C library and the `Db`
+//! wrapper over them. It has no SQL of its own and no schema knowledge.
 const std = @import("std");
 const Handle = opaque {};
 const Statement = opaque {};

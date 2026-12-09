@@ -1,3 +1,5 @@
+//! Authority transfer between ledger homes: preparing a transfer packet for a
+//! work item and accepting one. It never moves a work item without a packet.
 const std = @import("std");
 const work = @import("work.zig");
 const Text = []const u8;

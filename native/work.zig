@@ -1,3 +1,6 @@
+//! The work commands: their names, argument parsing, and the transaction that
+//! runs each against the ledger. It does not print results or open the
+//! database.
 const std = @import("std");
 const Context = @import("capture.zig").Context;
 const Db = @import("sqlite.zig").Db;

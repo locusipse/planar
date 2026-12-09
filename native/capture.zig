@@ -1,3 +1,7 @@
+//! Commit capture: the `Context` (allocator, I/O and child process helper)
+//! that the native modules pass around, writing one receipt file per commit,
+//! and draining receipts into the ledger. It never claims a commit for a work
+//! item.
 const std = @import("std");
 const Db = @import("sqlite.zig").Db;
 const Dir = std.Io.Dir;
