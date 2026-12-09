@@ -1,5 +1,10 @@
 # Conductor
 
+> **Deprecated (2026-12-09).** The conductor and the `planar` spec plugin
+> are deprecated
+> ([ADR 0013](../../docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)):
+> they serve only Planar runs already under way. Loops run in Centurion.
+
 The conductor is a Claude Code plugin that runs beside Planar. It starts
 Planar runs in host sessions, follows each run by reading the files Planar
 already writes, and answers for the operator within a stated authority line.

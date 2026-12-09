@@ -1,6 +1,6 @@
 ---
 name: start
-description: "Conductor plugin: start the conductor, a background agent that starts and follows Planar runs in host sessions. Resolves the state directory, refuses when a conductor is already live or the marker is in an unknown format, finds Planar's plugin, checks impulsor, dispatches the conductor agent and records it in the marker. Use when the operator asks to start the conductor, as /conductor:start."
+description: "Conductor plugin: deprecated since 2026-12-09, for Planar runs already under way only: loops run in Centurion (ADR 0013). start the conductor, a background agent that starts and follows Planar runs in host sessions. Resolves the state directory, refuses when a conductor is already live or the marker is in an unknown format, finds Planar's plugin, checks impulsor, dispatches the conductor agent and records it in the marker. Use when the operator asks to start the conductor, as /conductor:start."
 ---
 
 # Start the conductor

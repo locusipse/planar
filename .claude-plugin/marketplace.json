@@ -8,12 +8,12 @@
     {
       "name": "planar",
       "source": "./plugins/planar",
-      "description": "Spec-driven development for long-running agent work: skills, agents and Markdown specs, with no engine."
+      "description": "Deprecated since 2026-12-09, for projects already under way only: new specs are written with Forma and loops run in Centurion. Spec-driven development for long-running agent work: skills, agents and Markdown specs, with no engine."
     },
     {
       "name": "conductor",
       "source": "./plugins/conductor",
-      "description": "Orchestrator of orchestrators for Planar: starts, follows and answers for Planar runs in host sessions through impulsor, with no engine."
+      "description": "Deprecated since 2026-12-09, for Planar runs already under way only: loops run in Centurion. Orchestrator of orchestrators for Planar: starts, follows and answers for Planar runs in host sessions through impulsor, with no engine."
     }
   ]
 }

@@ -1,6 +1,6 @@
 ---
 name: status
-description: "Conductor plugin: report the conductor's state, read only. Shows the live marker, each orchestration with its last observed state and when it was observed, the questions waiting for the operator and the last decisions. Dispatches nothing and works with no live agent. Use when the operator asks what the conductor is doing, as /conductor:status."
+description: "Conductor plugin: deprecated since 2026-12-09, for Planar runs already under way only: loops run in Centurion (ADR 0013). report the conductor's state, read only. Shows the live marker, each orchestration with its last observed state and when it was observed, the questions waiting for the operator and the last decisions. Dispatches nothing and works with no live agent. Use when the operator asks what the conductor is doing, as /conductor:status."
 ---
 
 # Report the conductor's state

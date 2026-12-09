@@ -40,9 +40,12 @@ Choose a private directory outside a tracked working tree. A new ledger can
 also start empty. See the [local CLI](docs/spec.md#local-work-ledger) for
 writes, commit attribution, exports and the read-only snapshot reader.
 
-This repository currently ships the spec-writing plugin for Claude Code and
-Codex under the name `planar`. Forma now maintains the standalone spec shapes in its own repository. The installation instructions below apply to the
-existing plugin.
+This repository still ships the spec-writing plugin for Claude Code and
+Codex under the name `planar`, and the conductor plugin. Both are deprecated
+([ADR 0013](docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)):
+they serve only projects already under way. Write new specs with
+[Forma](https://github.com/locusipse/forma); loops run in Centurion. The
+installation instructions below apply to the deprecated plugin.
 
 ## What Planar was
 
@@ -51,7 +54,7 @@ It is archived read-only (see [Acknowledgement](#acknowledgement)), and why
 the spec plugin has no engine is recorded in
 [ADR 0001](docs/adr/0001-no-engine-markdown-is-the-source-of-truth.md).
 
-## How the current plugin works
+## How the deprecated plugin works
 
 The plugin stores specs as files and runs inside the host:
 
