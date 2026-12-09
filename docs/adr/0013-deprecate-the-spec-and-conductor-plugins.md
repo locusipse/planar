@@ -36,9 +36,12 @@ Centurion.
 - Projects and runs already under way with the plugins may finish with
   them. No new skill, agent, profile, loop or feature is added to either
   plugin; a fix lands only when a project under way needs it.
-- The plugins are uninstalled from the owner's hosts once the runs under
-  way finish, and removed from this repository once Centurion has built the
-  same feature and the two have been compared (owner, 2026-12-09).
+- Once the runs under way finish, the plugins are uninstalled from the
+  owner's hosts, their last version is tagged, and they leave the default
+  branch, with the eval cases that pin their files. The comparison with
+  Centurion, once Centurion has built the same feature, installs the old
+  plugin from that tag (owner, 2026-12-09). The `planar` plugin name then
+  carries the ledger's agent skills.
 
 ADRs 0001 to 0010 describe the plugins and stay as they are until then.
 
