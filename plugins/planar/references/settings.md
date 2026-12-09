@@ -2,7 +2,7 @@
 
 The single definition of the Planar settings file: every key, its default, and
 how `<home>`, the policy in force and the profile in force are resolved.
-Implements PRD-R22 and PRD-R26, TS-4 (TS-4.1 to TS-4.8) and TS-20.7.
+Implements PRD-R22 and PRD-R26, TS-4 (TS-4.1 to TS-4.9) and TS-20.7.
 
 ## The file
 
@@ -33,8 +33,10 @@ in a parent directory of `<home>` (TS-4.2). When `<home>` is not
 ## Unknown keys and bad values
 
 Report an unknown key or a bad value (wrong type, or a value outside the
-allowed set) to the operator, name the key, and use that key's default. Carry
-on with the rest of the file. Do not edit the file. `worktrees_dir` is an
+allowed set) to the operator, name the key, and use that key's default.
+`worktree_branch` follows this rule, unlike `worktrees_dir`: a bad value is
+reported and `feat/<project>` is used (TS-4.9). Carry on with the rest of the
+file. Do not edit the file. `worktrees_dir` is an
 exception: invalid values are refused before worktree creation, without fallback
 (TS-4.7). `projects_dir` and `projects.<name>.path` are the same kind of
 exception: a relative value is refused, not resolved against the directory a
@@ -50,6 +52,7 @@ is missing:
 version: 1
 projects_dir: <home>/projects
 worktrees_dir: <project directory>/worktrees  # explanatory default, not literal YAML
+worktree_branch: feat/<project>    # template; <project> is replaced by the project name
 naming:
   method: context
 orchestration:
@@ -73,6 +76,7 @@ projects: {}
 | `version` | integer | `1` | `1` | Settings format version. |
 | `projects_dir` | path | absolute or `~/` path | `<home>/projects` | Directory under which each Planar project gets its own directory, unless the project sets its own `path`. |
 | `worktrees_dir` | path | absolute or `~/` path | `<project directory>/worktrees` | Parent for named managed worktrees; see resolution below. |
+| `worktree_branch` | string | branch-name template; each `<project>` is replaced by the project name | `feat/<project>` | Branch a new managed worktree is created on; see "Worktree branch resolution". |
 | `naming.method` | string | `context`, `tracker` | `context` | Preferred way to name a new project: `context` slugs the operator's description of the work (the repository name if that gives nothing better); `tracker` uses the tracker key plus a short task slug, and applies only when the work comes from a tracker issue. A name the operator gives always wins. |
 | `orchestration.mode` | string | `skill`, `workflow` | `skill` | Whether the orchestrating loop runs as a skill or as a workflow. |
 | `profile` | string | name of a profile | `minimal` | The profile in force for projects that name none. |
@@ -94,7 +98,7 @@ force.
 | Rule | Allowed values | Default (in `default`) | Meaning |
 | --- | --- | --- | --- |
 | `commit` | `per-task`, `none` | `per-task` | `per-task`: commit each approved task, without pushing. `none`: do not commit; leave changes in the working tree. Whichever value is in force, Planar never pushes or merges; the operator does. |
-| `worktree` | `project`, `none` | `project` | `project`: use the selected named git worktree, by default `<project directory>/worktrees/wt-<project>/`, on its own branch. `none`: no separate worktree; work in the repository's own checkout. The project directory (`<home>/projects/<project>/`) holds specs and records, not the code. |
+| `worktree` | `project`, `none` | `project` | `project`: use the selected named git worktree, by default `<project directory>/worktrees/wt-<project>/`, on its own branch, named by `worktree_branch` (`feat/<project>` by default). `none`: no separate worktree; work in the repository's own checkout. The project directory (`<home>/projects/<project>/`) holds specs and records, not the code. |
 
 - `default` is built in and the operator can redefine it. A redefined `default` that leaves a rule out keeps the built-in value for that rule.
 - Any other policy lists only the rules it changes; every rule it omits takes
@@ -137,6 +141,7 @@ optional.
 | --- | --- | --- | --- | --- |
 | `path` | path | absolute or `~/` path | `<projects_dir>/<project>` | Where this project's directory lives. `~/` is expanded to the current user's home. |
 | `worktrees_dir` | path | absolute or `~/` path | top-level `worktrees_dir`, else project `worktrees/` | Project override for the managed worktree parent. |
+| `worktree_branch` | string | branch-name template; each `<project>` is replaced by the project name | top-level `worktree_branch`, else `feat/<project>` | Project override for the branch of the managed worktree. |
 | `profile` | string | name of a profile | top-level `profile` | Profile in force for this project. |
 | `policy` | string | name in `policies` | top-level `policy` | Policy in force for this project. |
 | `spec_lenses` | list of strings | lens names, for example `[api]` | none (empty) | Extra review lenses applied to this project's specs. |
@@ -150,6 +155,7 @@ projects:
   widgets:
     path: ~/work/planar-widgets
     worktrees_dir: ~/work/trees/widgets
+    worktree_branch: ref/<project>
     profile: basic
     policy: in-place
     spec_lenses: [api]
@@ -170,6 +176,29 @@ mutation; never silently fall back or rewrite settings. Preserve spaces in
 paths. `worktree: none` remains in-place and creates no managed tree. Resume
 uses the verified recorded path and branch, including legacy `worktree/`,
 and reports a changed parent rather than creating or moving a tree (TS-19.10).
+
+## Worktree branch resolution
+
+`worktree_branch` names the branch a new managed worktree is created on
+(TS-4.9, TS-19.2). It applies to approval and to run on both hosts.
+
+- Precedence: `projects.<name>.worktree_branch`, then the top-level
+  `worktree_branch`, then `feat/<project>`.
+- The value is a template. Replace each `<project>` in it with the project
+  name. Substitute nothing else: no other angle-bracket name, no environment
+  variable and no `~`.
+- A bad value is a value that is not a string, or one whose result fails
+  `git check-ref-format --branch "<result>"`, for example `wip..<project>`.
+  Report it to the operator, name the key, and use `feat/<project>` (TS-4.3).
+  It is not a refusal, unlike `worktrees_dir`.
+- The branch is chosen only when a managed worktree is created. Resume uses
+  the verified recorded branch (TS-19.10), so a project already on
+  `planar/<project>`, the earlier default, or on a branch an earlier value
+  gave, is not renamed.
+- An explicitly selected sibling `wt-*` tree still needs its own distinct
+  branch (TS-19.10).
+- Under `worktree: none` the key is not used. Never rewrite the settings file
+  to record a branch.
 
 ## Project directory paths
 
