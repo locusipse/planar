@@ -1,23 +1,40 @@
 # Planar
 
 Planar is the ledger of in-flight work. It records who holds each piece of
-work and the context another person or agent needs to pick it up. Use the local ledger from this checkout with Python 3.12 or newer.
+work and the context another person or agent needs to pick it up.
+
+## Install the standalone CLI
+
+Download the executable for your host and `SHA256SUMS` from the
+[0.1.0-native.6 release](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.6).
+Run the matching command in your download directory and compare its output
+with the entry for that filename in `SHA256SUMS`.
+
+| Host | Verify the download |
+|---|---|
+| macOS on Apple silicon | `shasum -a 256 planar-aarch64-macos` |
+| Linux on ARM64 | `sha256sum planar-aarch64-linux-musl` |
+
+Once the checksum matches, install the executable at a persistent path.
+For example, on macOS:
+
+```sh
+mkdir -p "$HOME/.local/bin"
+install -m 755 planar-aarch64-macos "$HOME/.local/bin/planar"
+"$HOME/.local/bin/planar" --version
+"$HOME/.local/bin/planar" --directory ./work-ledger orient --offline
+```
+
+On Linux, use `planar-aarch64-linux-musl` as the source for `install`.
+The binary includes SQLite. Git capture requires Git. For a source build
+with `make native`, see the [standalone CLI](docs/spec.md#standalone-executable).
+
+The Python CLI is also available from this checkout with Python 3.12 or newer:
 
 ```sh
 ledger/planar --directory ./work-ledger import workspace-export.json
-ledger/planar --directory ./work-ledger orient
 ledger/planar --directory ./work-ledger history --search handoff
 ```
-
-For a standalone executable, build with the compiler in [.zig-version](.zig-version) and run
-
-```sh
-make native
-zig-out/native/planar --directory ./work-ledger orient --offline
-```
-
-Copy the resulting `planar` file to the target machine. The native commands
-cover local work items, leases, relationships, history, snapshot import and export, backup restore, authority transfer and Git capture. See the [standalone CLI](docs/spec.md#standalone-executable).
 
 Choose a private directory outside a tracked working tree. A new ledger can
 also start empty. See the [local CLI](docs/spec.md#local-work-ledger) for
