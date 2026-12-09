@@ -25,7 +25,7 @@ Find the area you're touching and read that source of truth first.
 | SQL schema changes | [Migration catalog](migrations/README.md), [shared SQL standard](https://github.com/locusipse/project-standards/blob/main/general/sql-migrations.md). Run `make sqlx-test` for cross-client apply/revert. The historical workspace DDL in `ledger/fixtures/workspace_v1.sql` identifies original v1 databases during native upgrades. |
 | Local work ledger, migration and command contracts | [Local CLI](docs/spec.md#local-work-ledger). Run `python3 -m unittest discover -s ledger`. |
 | Commit capture and hook setup | [Commit capture](docs/spec.md#commit-capture) |
-| Workspace export reader and history queries | [ledger/snapshot.py](ledger/snapshot.py). Verify with `python3 -m unittest discover -s ledger`. |
+| Workspace export reader, import, restore and history queries | [Native snapshot loader](native/snapshot.zig), [ledger/snapshot.py](ledger/snapshot.py). Verify with `python3 -m unittest discover -s ledger`. |
 | What the shipped plugin does: commands, the method, roles, hosts, status | [docs/spec.md](docs/spec.md) |
 | How work is done: specs, tasks, gates, the loop, stops, amendments, its gap log | [docs/methodology.md](docs/methodology.md) (linked from the spec) |
 | How the plugin is put together | [docs/architecture.md](docs/architecture.md) |

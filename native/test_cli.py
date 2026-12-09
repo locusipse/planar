@@ -251,6 +251,91 @@ class NativeLedger(unittest.TestCase):
         with closing(sqlite3.connect(path)) as db:
             self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (2,))
 
+    def test_snapshot_retry_across_clients_and_restore_authority(self):
+        title = "Café 🧭\n\x7f"
+        self.cli("new", title, "--next", "review", "--repo", "/tmp/project")
+        self.cli("event", "ready", "--item", "1")
+        self.cli("link", "1", "spec.md", "--kind", "doc")
+        plain = self.root / "plain.json"
+        self.cli("export", "--out", plain)
+        source = self.directory
+        for first, second in ((BINARY, REFERENCE), (REFERENCE, BINARY)):
+            self.directory = self.root / first.parent.name
+            self.cli("import", plain, program=first)
+            self.cli("update", "1", "--title", "edited")
+            data = json.loads(plain.read_text())
+            data["exported"] = "a later export"
+            reordered = self.root / "reordered.json"
+            reordered.write_text(json.dumps(data, sort_keys=True, ensure_ascii=False))
+            self.cli("import", reordered, program=second)
+            history = json.loads(self.cli("--json", "history").stdout)
+            self.assertEqual(history["work_items"][0]["title"], "edited")
+            self.assertEqual(history["events"][0]["summary"], "ready")
+        self.directory = source
+        self.cli("claim", "1", "--holder", "alice")
+        self.cli("new", "parent", "--next", "work")
+        self.cli("part-of", "2", "--parent", "1")
+        self.cli("blocked-by", "2", "1")
+        home = self.cli("home").stdout
+        self.directory = self.root / "peer"
+        peer = self.cli("home").stdout.strip()
+        self.directory = source
+        packet = self.root / "send.json"
+        back = self.root / "return.json"
+        self.cli("transfer", "2", "--to", peer, "--out", packet, program=REFERENCE)
+        self.directory = self.root / "peer"
+        received = self.cli("accept", packet, program=REFERENCE).stdout.strip()
+        self.cli("transfer", received, "--to", home.strip(), "--out", back, program=REFERENCE)
+        self.directory = source
+        returned = self.cli("accept", back, program=REFERENCE).stdout
+        backup = self.root / "home.json"
+        self.cli("export", "--out", backup, program=REFERENCE)
+        self.directory = self.root / "restored"
+        self.assertNotEqual(self.cli("import", backup, check=False).returncode, 0)
+        self.assertNotEqual(self.cli("restore", backup, check=False).returncode, 0)
+        self.cli("restore", backup, "--previous-home-offline")
+        self.cli("restore", backup, "--previous-home-offline", program=REFERENCE)
+        self.assertEqual(self.cli("home").stdout, home)
+        self.assertNotEqual(self.cli("claim", "1", "--holder", "bob", check=False).returncode, 0)
+        copy = self.root / "restored.json"
+        self.cli("export", "--out", copy)
+        original, restored = (json.loads(p.read_text()) for p in (backup, copy))
+        original.pop("exported")
+        restored.pop("exported")
+        self.assertTrue(original["arrivals"] and original["departures"])
+        self.assertEqual(original, restored)
+        self.assertEqual(self.cli("accept", back, program=REFERENCE).stdout, returned)
+        self.assertNotEqual(self.cli("update", "2", "--next", "stale", check=False).returncode, 0)
+
+    def test_snapshot_validation_and_atomicity(self):
+        self.cli("new", "one", "--next", "two")
+        self.cli("event", "entry", "--item", "1")
+        source = self.root / "source.json"
+        self.cli("export", "--out", source)
+        self.directory = self.root / "target"
+        for table, field, value in (("events", "work_item_id", 99), ("events", "id", True),
+                                    ("work_items", "repos", "[1]"), ("work_items", "extra", "x"),
+                                    ("events", "time", "2026-02-30T00:00:00Z")):
+            with self.subTest(field=field):
+                bad = json.loads(source.read_text())
+                bad[table][0][field] = value
+                broken = self.root / "broken.json"
+                broken.write_text(json.dumps(bad))
+                self.assertNotEqual(self.cli("import", broken, check=False).returncode, 0)
+                self.assertEqual(json.loads(self.cli("--json", "list").stdout)["work_items"], [])
+        data = json.loads(source.read_text())
+        data = {k: data[k] for k in ("schema_version", "events", "work_items", "links")}
+        source.write_text(json.dumps(data))
+        pending = self.directory / "pending" / "commit.json"
+        pending.write_text(json.dumps(dict(repo="/tmp/r", branch="main", commit_hash="abc",
+                                           summary="queued", time="2026-12-01T00:00:00Z")))
+        self.assertIsNone(json.loads(self.cli("--json", "import", source).stdout))
+        self.assertFalse(pending.exists())
+        self.assertEqual(len(json.loads(self.cli("--json", "history").stdout)["events"]), 2)
+        data["work_items"][0]["title"] = "conflict"
+        source.write_text(json.dumps(data))
+        self.assertNotEqual(self.cli("import", source, check=False).returncode, 0)
+
     def test_original_workspace_v1_upgrade(self):
         schema = (REFERENCE.parent / "fixtures/workspace_v1.sql").read_text()
         for case in ("valid", "orphan", "custom", "bad-receipt"):

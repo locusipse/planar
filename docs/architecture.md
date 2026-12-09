@@ -23,7 +23,10 @@ The Zig executable in `native/` links the vendored SQLite amalgamation,
 embeds the numbered up and down SQL scripts from [migrations/](../migrations/README.md) and renders orientation
 from one database snapshot. The receipt publisher syncs a temporary file
 before publishing it in the pending directory. The reader acknowledges
-receipts after committing the corresponding database rows. See
+receipts after committing the corresponding database rows. Snapshot import
+and restore insert the validated rows before ingesting pending commits. Both
+clients record the same SHA-256 of the snapshot payload so retries preserve
+later edits. See
 [ADR 0012](adr/0012-native-ledger-executable.md).
 
 ## The short version
