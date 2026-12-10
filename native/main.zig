@@ -1,204 +1,161 @@
+//! The `planar` executable: the configuration, the command tree assembled
+//! from the handler files under `handlers/`, and running it. Parsing is
+//! etcli's; each handler file declares one verb's command and runs it.
 const std = @import("std");
-const capture = @import("capture.zig");
-const work = @import("work.zig");
-const session = @import("session.zig");
-const output = @import("output.zig");
+const cli = @import("cli");
+const handlers = @import("handlers.zig");
 const Context = @import("context.zig").Context;
-const eq = std.mem.eql;
-const usage =
-    \\planar (--directory DIR | --database FILE) [--json] COMMAND
-    \\  orient [--offline] [--events N]   local work, problems and recent history
-    \\  list [--all] | history [--item ID | --unattached] [--search TEXT]
-    \\  new | update | link | event | home | claim | renew | release | complete
-    \\  dependencies | blocked-by | part-of | record-commit | attach | attribute
-    \\  transfer ID --to HOME --out FILE [--holder NAME --generation N] | accept FILE
-    \\  export [--out FILE] | migrate up | migrate down
-    \\  import FILE | restore FILE --previous-home-offline
-    \\  setup-hooks --repo PATH [--dry-run]
-    \\  capture-head                      publish a commit receipt from Git
-    \\
-;
-const Options = struct {
-    work_cmd: ?work.Command = null,
-    work_argv: []const [:0]const u8 = &.{},
-    directory: ?[]const u8 = null,
-    database: ?[]const u8 = null,
-    command: []const u8 = "",
-    json: bool = false,
-    events: []const u8 = "10",
-    repo: ?[]const u8 = null,
-    all: bool = false,
-    unattached: bool = false,
-    item: ?[]const u8 = null,
-    search: ?[]const u8 = null,
-    destination: ?[]const u8 = null,
-    snapshot: ?[]const u8 = null,
-    migrate_down: bool = false,
-    dry: bool = false,
-    offline: bool = false,
-    fn parse(argv: []const [:0]const u8) !Options {
-        var o: Options = .{};
-        var i: usize = 0;
-        while (i < argv.len) : (i += 1) {
-            const arg = argv[i];
-            if (eq(u8, arg, "--json")) {
-                o.json = true;
-                continue;
-            }
-            if (eq(u8, arg, "--all") and eq(u8, o.command, "list")) {
-                o.all = true;
-                continue;
-            }
-            if (eq(u8, arg, "--unattached") and eq(u8, o.command, "history")) {
-                o.unattached = true;
-                continue;
-            }
-            if (eq(u8, o.command, "history") and (eq(u8, arg, "--item") or eq(u8, arg, "--search"))) {
-                i += 1;
-                if (i >= argv.len) return error.Usage;
-                if (eq(u8, arg, "--search")) o.search = argv[i] else {
-                    _ = std.fmt.parseInt(i64, argv[i], 10) catch return error.Usage;
-                    o.item = argv[i];
-                }
-                continue;
-            }
-            if (eq(u8, arg, "--out") and eq(u8, o.command, "export")) {
-                i += 1;
-                if (i >= argv.len) return error.Usage;
-                o.destination = argv[i];
-                continue;
-            }
-            if (eq(u8, arg, "--offline") and eq(u8, o.command, "orient")) {
-                o.offline = true;
-                continue;
-            }
-            if (eq(u8, arg, "--dry-run") and eq(u8, o.command, "setup-hooks")) {
-                o.dry = true;
-                continue;
-            }
-            if (eq(u8, arg, "--directory") or eq(u8, arg, "--database") or eq(u8, arg, "--events") or eq(u8, arg, "--repo")) {
-                i += 1;
-                if (i >= argv.len) return error.Usage;
-                const value = argv[i];
-                if (eq(u8, arg, "--directory")) {
-                    o.directory = value;
-                } else if (eq(u8, arg, "--database")) {
-                    o.database = value;
-                } else if (eq(u8, arg, "--events") and eq(u8, o.command, "orient")) {
-                    _ = std.fmt.parseInt(u32, value, 10) catch return error.Usage;
-                    o.events = value;
-                } else if (eq(u8, arg, "--repo") and eq(u8, o.command, "setup-hooks")) {
-                    o.repo = value;
-                } else return error.Usage;
-                continue;
-            }
-            if (o.command.len == 0 and (eq(u8, arg, "import") or eq(u8, arg, "restore"))) {
-                const restore = eq(u8, arg, "restore");
-                const rest = argv[i + 1 ..];
-                if (restore) {
-                    if (rest.len != 2) return error.Usage;
-                    const flag = "--previous-home-offline";
-                    if (eq(u8, rest[1], flag)) {
-                        o.snapshot = rest[0];
-                    } else if (eq(u8, rest[0], flag)) {
-                        o.snapshot = rest[1];
-                    } else return error.Usage;
-                } else {
-                    if (rest.len != 1) return error.Usage;
-                    o.snapshot = rest[0];
-                }
-                o.command = arg;
-                break;
-            }
-            if (o.command.len == 0 and eq(u8, arg, "migrate")) {
-                if (i + 2 != argv.len) return error.Usage;
-                o.command = arg;
-                o.migrate_down = eq(u8, argv[i + 1], "down");
-                if (!o.migrate_down and !eq(u8, argv[i + 1], "up")) return error.Usage;
-                break;
-            }
-            if (o.command.len == 0) {
-                if (std.meta.stringToEnum(work.Command, arg)) |cmd| {
-                    o.command = arg;
-                    o.work_cmd = cmd;
-                    o.work_argv = argv[i + 1 ..];
-                    break;
-                }
-            }
-            if (o.command.len > 0 or !(eq(u8, arg, "list") or eq(u8, arg, "history") or eq(u8, arg, "export") or eq(u8, arg, "orient") or eq(u8, arg, "setup-hooks") or eq(u8, arg, "capture-head"))) return error.Usage;
-            o.command = arg;
-        }
-        if (o.item != null and o.unattached) return error.Usage;
-        if ((o.directory == null) == (o.database == null) or o.command.len == 0 or (eq(u8, o.command, "setup-hooks") and o.repo == null)) return error.Usage;
-        return o;
-    }
-};
-fn run(init: std.process.Init) !void {
-    const ctx = try Context.init(init.io, init.arena.allocator());
-    const c = ctx.c;
-    const args = try init.minimal.args.toSlice(c.a);
-    if (args.len == 2 and eq(u8, args[1], "--help")) return ctx.write(usage);
-    if (args.len == 2 and eq(u8, args[1], "--version")) return ctx.write("planar 0.1.0-native.6\n");
-    const o = try Options.parse(args[1..]);
-    var mutation = if (o.work_cmd) |cmd| try work.parse(c.a, cmd, o.work_argv) else null;
-    if (o.work_cmd == .@"record-commit") {
-        const m = &mutation.?;
-        m.repo = try session.canonical(c, try std.fs.path.resolve(c.a, &.{ ctx.cwd, m.repo.? }));
-        m.subject = m.subject[0 .. std.mem.indexOfAny(u8, m.subject, "\r\n") orelse m.subject.len];
-    }
-    const p = try session.paths(ctx, o.directory, o.database);
-    const packet_path = if (o.work_cmd == .transfer) try session.packetPath(ctx, p, mutation.?.out.?) else null;
-    if (eq(u8, o.command, "setup-hooks")) {
-        if (!p.standard) return error.NonstandardHookDatabase;
-        const message = try c.child(&.{ "/bin/sh", "-c", @embedFile("setup.sh"), "planar", o.repo.?, try std.process.executablePathAlloc(c.io, c.a), p.dir, if (o.dry) "yes" else "no" });
-        try ctx.write(message);
-        return ctx.write("\n");
-    }
-    if (eq(u8, o.command, "capture-head")) return capture.publish(c, p.pending);
-    const db = try session.open(ctx, p, o.migrate_down);
-    defer db.close();
-    if (eq(u8, o.command, "migrate")) {
-        try db.exec("COMMIT");
-        return;
-    }
-    if (o.snapshot) |source| try @import("snapshot.zig").load(c, db, source, eq(u8, o.command, "restore"));
-    try session.drain(ctx, db, p, mutation != null);
-    if (o.snapshot != null) {
-        try db.exec("COMMIT");
-        if (o.json) try ctx.write("null\n");
-        return;
-    }
-    if (o.work_cmd) |cmd| {
-        var result = try work.execute(c, db, cmd, mutation.?);
-        try db.exec("COMMIT");
-        if (cmd == .transfer) {
-            try @import("queries.zig").writeJson(c, packet_path.?, result);
-            result = try std.json.Stringify.valueAlloc(c.a, mutation.?.out.?, .{});
-        }
-        return output.workResult(ctx, o.json, result);
-    }
-    const queries = @import("queries.zig");
-    if (eq(u8, o.command, "export")) {
-        const stamp = try db.scalar(c.a, "SELECT strftime('%Y-%m-%dT%H-%M-%SZ','now')", &.{});
-        const dest = o.destination orelse try std.fmt.allocPrint(c.a, "{s}/export-{s}.json", .{ p.dir, stamp });
-        try session.checkExportPath(ctx, p, dest);
-        try queries.writeExport(c, db, dest);
-        return output.path(ctx, o.json, dest);
-    }
-    const is_orient = eq(u8, o.command, "orient");
-    const result = if (!is_orient) try queries.read(c, db, o.command, o.all, o.item, o.unattached) else try db.scalar(c.a, @embedFile("rows.sql") ++ @embedFile("orient.sql"), &.{ p.file, o.events });
-    try db.exec("COMMIT");
-    var parsed = try std.json.parseFromSlice(std.json.Value, c.a, result, .{});
-    if (o.search) |term| try queries.filter(c, &parsed.value, term);
-    if (is_orient and !o.offline) try @import("view.zig").checkPrs(c, &parsed.value);
-    try output.rows(ctx, o.json, parsed.value);
+
+// Configuration.
+
+const version = "planar 0.1.0-native.6";
+
+/// Every leaf names its ledger with exactly one of `--directory` and
+/// `--database`. A group on the root is not checked for its leaves, so
+/// `leaf` adds this one to each.
+const ledger_group: cli.FlagGroup = .{ .name = "ledger", .mode = .required_exactly_one, .flags = &.{ "--directory", "--database" } };
+
+fn leaf(comptime cmd: cli.Cmd) cli.Cmd {
+    var with = cmd;
+    with.flag_groups = &(cmd.flag_groups[0..cmd.flag_groups.len].* ++ [_]cli.FlagGroup{ledger_group});
+    return with;
 }
-extern fn umask(mode: std.posix.mode_t) std.posix.mode_t;
-pub fn main(init: std.process.Init) void {
-    _ = umask(0o077);
-    run(init) catch |err| {
-        std.log.err("planar: {s}", .{@errorName(err)});
-        if (err == error.Usage) std.Io.File.stderr().writeStreamingAll(init.io, usage) catch std.process.exit(2);
-        std.process.exit(if (err == error.Usage) 2 else 1);
+
+// The command tree.
+
+pub const root: cli.Cmd = .{
+    .name = "planar",
+    .desc = "A work ledger: what is in flight, who holds it, and what happened",
+    .flags = &.{
+        .{ .long = "--directory", .kind = .path, .value_name = "DIR", .desc = "The ledger's directory, holding ledger.db" },
+        .{ .long = "--database", .kind = .path, .value_name = "FILE", .desc = "The ledger's database file" },
+        .{ .long = "--json", .kind = .bool, .default = .{ .bool = false }, .desc = "Print results as JSON" },
+    },
+    .cmds = &.{
+        leaf(handlers.ledger.orient.cmd),
+        leaf(handlers.ledger.list.cmd),
+        leaf(handlers.ledger.history.cmd),
+        leaf(handlers.work.new.cmd),
+        leaf(handlers.work.update.cmd),
+        leaf(handlers.work.link.cmd),
+        leaf(handlers.work.event.cmd),
+        leaf(handlers.work.home.cmd),
+        leaf(handlers.claims.lease.claim.cmd),
+        leaf(handlers.claims.lease.renew.cmd),
+        leaf(handlers.claims.lease.release.cmd),
+        leaf(handlers.claims.lease.complete.cmd),
+        leaf(handlers.work.dependencies.cmd),
+        leaf(handlers.work.blocked_by.cmd),
+        leaf(handlers.work.part_of.cmd),
+        leaf(handlers.commits.record_commit.cmd),
+        leaf(handlers.commits.attach.cmd),
+        leaf(handlers.commits.attribute.cmd),
+        leaf(handlers.authority.transfer.cmd),
+        leaf(handlers.authority.accept.cmd),
+        leaf(handlers.ledger.@"export".cmd),
+        .{
+            .name = "migrate",
+            .desc = "Apply or revert schema migrations",
+            .cmds = &.{
+                leaf(handlers.ledger.migrate.up.cmd),
+                leaf(handlers.ledger.migrate.down.cmd),
+            },
+        },
+        leaf(handlers.ledger.import.cmd),
+        leaf(handlers.ledger.restore.cmd),
+        leaf(handlers.hooks.setup_hooks.cmd),
+        leaf(handlers.hooks.capture_head.cmd),
+    },
+};
+
+comptime {
+    cli.validate(root);
+}
+
+/// Call the handler file of the command that matched. The switch is
+/// exhaustive: a leaf without a line here does not compile.
+fn runCommand(ctx: *Context, command: cli.ResultUnion(root)) !void {
+    switch (command) {
+        .orient => |args| try handlers.ledger.orient.run(ctx, args),
+        .list => |args| try handlers.ledger.list.run(ctx, args),
+        .history => |args| try handlers.ledger.history.run(ctx, args),
+        .new => |args| try handlers.work.new.run(ctx, args),
+        .update => |args| try handlers.work.update.run(ctx, args),
+        .link => |args| try handlers.work.link.run(ctx, args),
+        .event => |args| try handlers.work.event.run(ctx, args),
+        .home => |args| try handlers.work.home.run(ctx, args),
+        .claim => |args| try handlers.claims.lease.claim.run(ctx, args),
+        .renew => |args| try handlers.claims.lease.renew.run(ctx, args),
+        .release => |args| try handlers.claims.lease.release.run(ctx, args),
+        .complete => |args| try handlers.claims.lease.complete.run(ctx, args),
+        .dependencies => |args| try handlers.work.dependencies.run(ctx, args),
+        .blocked_by => |args| try handlers.work.blocked_by.run(ctx, args),
+        .part_of => |args| try handlers.work.part_of.run(ctx, args),
+        .record_commit => |args| try handlers.commits.record_commit.run(ctx, args),
+        .attach => |args| try handlers.commits.attach.run(ctx, args),
+        .attribute => |args| try handlers.commits.attribute.run(ctx, args),
+        .transfer => |args| try handlers.authority.transfer.run(ctx, args),
+        .accept => |args| try handlers.authority.accept.run(ctx, args),
+        .@"export" => |args| try handlers.ledger.@"export".run(ctx, args),
+        .migrate_up => |args| try handlers.ledger.migrate.up.run(ctx, args),
+        .migrate_down => |args| try handlers.ledger.migrate.down.run(ctx, args),
+        .import => |args| try handlers.ledger.import.run(ctx, args),
+        .restore => |args| try handlers.ledger.restore.run(ctx, args),
+        .setup_hooks => |args| try handlers.hooks.setup_hooks.run(ctx, args),
+        .capture_head => |args| try handlers.hooks.capture_head.run(ctx, args),
+    }
+}
+
+// Running it.
+
+/// Parse `argv` and run what it asks for. Returns the exit code: 0 on
+/// success, help and version; 2 for an invalid command line; 1 when the
+/// handler fails, after `error: planar: <ErrorName>` on stderr.
+fn run(ctx: *Context, argv: []const []const u8, stderr: *std.Io.Writer) !u8 {
+    if (argv.len == 2 and std.mem.eql(u8, argv[1], "--version")) {
+        try ctx.write(version ++ "\n");
+        return 0;
+    }
+    // SAFETY: parse fills detail before it returns an error, and it is read
+    // only then.
+    var detail: cli.Detail = undefined;
+    const result = cli.parse(root, argv, &detail) catch {
+        try cli.formatError(detail, stderr);
+        return 2;
     };
+    switch (result) {
+        .help => |path| try cli.writeHelp(root, path, ctx.out),
+        .match => |command| runCommand(ctx, command) catch |err| {
+            try stderr.print("error: planar: {s}\n", .{@errorName(err)});
+            return 1;
+        },
+    }
+    return 0;
+}
+
+extern fn umask(mode: std.posix.mode_t) std.posix.mode_t;
+
+pub fn main(init: std.process.Init) !void {
+    _ = umask(0o077);
+    const a = init.arena.allocator();
+    var stdout_buf: [4096]u8 = undefined;
+    var stderr_buf: [1024]u8 = undefined;
+    var stdout_writer: std.Io.File.Writer = .initStreaming(.stdout(), init.io, &stdout_buf);
+    var stderr_writer: std.Io.File.Writer = .initStreaming(.stderr(), init.io, &stderr_buf);
+    const stderr = &stderr_writer.interface;
+    const code: u8 = start: {
+        const argv = try cli.argv(a, init.minimal.args);
+        var ctx = Context.init(init.io, a, &stdout_writer.interface) catch |err| {
+            try stderr.print("error: planar: {s}\n", .{@errorName(err)});
+            break :start 1;
+        };
+        break :start try run(&ctx, argv, stderr);
+    };
+    try stdout_writer.interface.flush();
+    try stderr.flush();
+    std.process.exit(code);
+}
+
+test {
+    _ = handlers;
 }
