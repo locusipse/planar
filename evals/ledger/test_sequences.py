@@ -101,5 +101,102 @@ class History(unittest.TestCase):
         self.assertEqual(snapshot(self.ledger, self.fixture.tmp / "after.json"), before)
 
 
+def skill_git_lines(skill: str) -> list[str]:
+    """The git lines of a skill's sh blocks, in order."""
+    path = support.PLUGIN / "skills" / skill / "SKILL.md"
+    return [line.strip() for lang, _i, lines in support.fenced_blocks(path) if lang == "sh"
+            for line in lines if line.strip().startswith("git ")]
+
+
+class Commit(unittest.TestCase):
+    """TEST-4b: a commit is recorded once, attributed to the host's actor and attached."""
+
+    def setUp(self) -> None:
+        self.fixture = support.Fixture()
+        self.addCleanup(self.fixture.close)
+        self.ledger = self.fixture.copy()
+
+    def read_commit(self) -> dict[str, str]:
+        """Run the skill's git reads in the repository, as step 3 says."""
+        outputs = [support.git(self.fixture.repo, *shlex.split(line)[1:]) for line in skill_git_lines("commit")]
+        self.assertEqual(len(outputs), 4, "the commit skill reads top level, hash, branch and subject")
+        return dict(zip(("REPO", "COMMIT", "BRANCH", "SUBJECT"), outputs))
+
+    def claim(self, values: dict[str, str]) -> None:
+        values = {**values, "ITEM": "1", "ACTOR": "claude", "STEP": "open PR"}
+        run_line(self.ledger, skill_line("commit", "planar record-commit --repo <REPO> --commit <COMMIT> --branch"), **values)
+        run_line(self.ledger, skill_line("commit", "planar attribute <ITEM> <COMMIT> --repo <REPO> --actor <ACTOR> --next"), **values)
+
+    def events_for(self, commit: str) -> list[dict]:
+        data = run_line(self.ledger, "planar history --item 1")
+        return [e for e in data["events"] if e["commit_hash"] == commit]
+
+    def test_no_hook(self) -> None:
+        support.git(self.fixture.repo, "commit", "-q", "--allow-empty", "-m", "second commit")
+        values = self.read_commit()
+        self.assertEqual(values["SUBJECT"], "second commit")
+        self.claim(values)
+        self.claim(values)
+        events = self.events_for(values["COMMIT"])
+        self.assertEqual(len(events), 1, events)
+        self.assertEqual((events[0]["actor"], events[0]["work_item_id"]), ("claude", 1))
+        item = run_line(self.ledger, "planar history --item 1")["work_items"][0]
+        self.assertEqual(item["next_step"], "open PR")
+
+    def test_hook_already_recorded(self) -> None:
+        values = self.read_commit()
+        self.assertEqual(values["COMMIT"], self.fixture.commit)
+        self.claim(values)
+        events = self.events_for(self.fixture.commit)
+        self.assertEqual(len(events), 1, events)
+        self.assertEqual(events[0]["actor"], "claude")
+
+    def test_detached_head(self) -> None:
+        support.git(self.fixture.repo, "checkout", "-q", "--detach")
+        values = self.read_commit()
+        self.assertEqual(values["BRANCH"], "")
+        line = skill_line("commit", "planar record-commit --repo <REPO> --commit <COMMIT> --subject")
+        run_line(self.ledger, line, **values)
+
+
+class Item(unittest.TestCase):
+    """TEST-4c and TEST-4f: an item is created, linked, blocked and closed; a held one is left alone."""
+
+    def setUp(self) -> None:
+        self.fixture = support.Fixture()
+        self.addCleanup(self.fixture.close)
+
+    def test_track(self) -> None:
+        ledger = self.fixture.tmp / "empty"
+        ledger.mkdir()
+        url = "https://github.com/locusipse/planar/pull/1"
+        item = run_line(ledger, skill_line("item", "planar new <TITLE> --next <STEP> --repo"),
+                        TITLE="Ledger skills", STEP="write the spec", REPO=str(self.fixture.repo), URL=url)
+        self.assertEqual(item, 1)
+        run_line(ledger, skill_line("item", "planar link"), ITEM="1", TARGET=url, KIND="pr")
+        run_line(ledger, skill_line("item", "planar update <ITEM> --status <STATUS> --next"),
+                 ITEM="1", STATUS="blocked", STEP="wait for review")
+        run_line(ledger, skill_line("item", "planar update <ITEM> --status done"), ITEM="1")
+        items = run_line(ledger, skill_line("item", "planar list --all"))["work_items"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual((items[0]["status"], items[0]["next_step"]), ("done", "wait for review"))
+        self.assertEqual(items[0]["repos"], [str(self.fixture.repo)])
+        self.assertEqual([(l["kind"], l["target"]) for l in items[0]["links"]], [("pr", url)])
+        # planar list leaves done items out; the skill's plain list line says so.
+        self.assertEqual(run_line(ledger, "planar list")["work_items"], [])
+
+    def test_held_item(self) -> None:
+        ledger = self.fixture.copy()
+        held = support.run(ledger, ["claim", "1", "--holder", "other", "--seconds", "900"])
+        self.assertEqual(held.returncode, 0, held.stderr)
+        line = skill_line("item", "planar update <ITEM> --status done")
+        result = support.run(ledger, self.fixture.fill(line))
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(result.stderr.startswith("error: planar: "), result.stderr)
+        # The holder, read with the history line of references/cli.md.
+        holder = run_line(ledger, "planar history --item <ITEM>", ITEM="1")
+        self.assertEqual(holder["work_items"][0]["claim"]["holder"], "other")
+
+
 if __name__ == "__main__":
     unittest.main()

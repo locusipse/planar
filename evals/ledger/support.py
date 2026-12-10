@@ -105,7 +105,7 @@ class Fixture:
     def values(self) -> dict[str, str]:
         """A value of the right kind for each placeholder name the skills use."""
         return {
-            "ITEM": "1", "PARENT": "1", "COMMIT": self.commit, "REPO": str(self.repo),
+            "ITEM": "1", "PARENT": "1", "ACTOR": "claude", "COMMIT": self.commit, "REPO": str(self.repo),
             "BRANCH": "main", "SUBJECT": "first commit", "TITLE": "A title", "STEP": "a step",
             "NOTE": "a note", "STATUS": "blocked", "KIND": "pr",
             "URL": "https://github.com/locusipse/planar/pull/1", "TARGET": "docs/a.md",
