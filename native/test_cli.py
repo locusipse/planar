@@ -456,6 +456,33 @@ class NativeLedger(unittest.TestCase):
         self.assertNotEqual(self.cli("orient", "--offline", check=False).returncode, 0)
         self.assertTrue(path.exists())
 
+    def test_exit_codes(self):
+        """Usage errors exit 2 and failures exit 1, exactly (TEST-2 of specs/cli-on-etcli)."""
+        self.cli("new", "Item", "--next", "step")
+        backup = self.root / "backup.json"
+        usage = [
+            ("list", "--bogus"),
+            ("history", "--item", "1", "--unattached"),
+            ("migrate", "sideways"),
+            ("restore", backup),
+            ("part-of", "1"),
+            ("claim", "1"),
+        ]
+        for args in usage:
+            with self.subTest(args=args):
+                self.assertEqual(self.cli(*args, check=False).returncode, 2)
+        no_ledger = subprocess.run([BINARY, "list"], capture_output=True, text=True)
+        self.assertEqual(no_ledger.returncode, 2)
+        both = subprocess.run([BINARY, "--directory", self.directory, "--database", self.root / "other.db", "list"],
+                              capture_output=True, text=True)
+        self.assertEqual(both.returncode, 2)
+        for args, name in ((("claim", "99", "--holder", "a"), "UnknownWorkItem"),
+                           (("claim", "1", "--holder", "a", "--seconds", "0"), "InvalidLeaseDuration")):
+            with self.subTest(args=args):
+                result = self.cli(*args, check=False)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stderr, f"error: planar: {name}\n")
+
 
 if __name__ == "__main__":
     unittest.main()
