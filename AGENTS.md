@@ -25,6 +25,8 @@ Find the area you're touching and read that source of truth first.
 | If the work is about… | Read first |
 |---|---|
 | Standalone executable and toolchain | [Native CLI](docs/spec.md#standalone-executable), [Zig standards](https://github.com/locusipse/project-standards/blob/main/zig/README.md). Run `make native-test ledger-test` (including SQLFluff, Zig fmt and ZLint); `make check-zig-latest` checks the release pin online. |
+| A verb of the native CLI: its flags, arguments and handler | `native/handlers/<domain>/<verb>.zig`, grouped in [native/handlers.zig](native/handlers.zig) and called from `runCommand` in [native/main.zig](native/main.zig); the [Zig CLI standard](https://github.com/locusipse/project-standards/blob/main/zig/docs/cli.md). Run `make native-test`. |
+| The etcli submodule and its pin | `extern/etcli-zig` ([etcli-zig](https://github.com/locusipse/etcli-zig)); the rule for `extern/` in [project-standards dependencies](https://github.com/locusipse/project-standards/blob/main/general/dependencies.md). Never edit it here; move the pin in its own change. |
 | Moving the standalone CLI onto etcli-zig (in progress) | [specs/cli-on-etcli/v1/](specs/cli-on-etcli/v1/prd.md), a Forma Baseline spec: requirements, design, layout, checks and tasks. |
 | SQL schema changes | [Migration catalog](migrations/README.md), [shared SQL standard](https://github.com/locusipse/project-standards/blob/main/general/sql-migrations.md). Run `make sqlx-test` for cross-client apply/revert. The historical workspace DDL in `ledger/fixtures/workspace_v1.sql` identifies original v1 databases during native upgrades. |
 | Local work ledger, migration and command contracts | [Local CLI](docs/spec.md#local-work-ledger). Run `python3 -m unittest discover -s ledger`. |
@@ -59,6 +61,15 @@ repository. How it works: [the inbox pattern](https://github.com/locusipse/proje
 ## Repository layout
 
 - `ledger/` contains the standalone CLI, store, Git hook, migration reader and tests.
+- `native/` is the Zig executable: `main.zig` (the command tree and running
+  it), `handlers/<domain>/` (one file per verb), `context.zig`,
+  `session.zig`, `output.zig`, and the domain code. `build.zig` and
+  `build.zig.zon` build it ([architecture](docs/architecture.md)).
+- `extern/etcli-zig` is a git submodule: etcli, the argument parser. Run
+  `git submodule update --init` once after cloning, before `make native`.
+  `extern/` holds only locusipse repositories, pinned by the submodule; never
+  edit them here. SQLite stays vendored in `native/vendor/`.
+- `specs/` holds Forma specs for changes to this repository.
 
 - `plugins/planar/` is the installable Planar plugin root. Keep its manifests,
   skills, agents, references, profiles, workflows and examples inside it.

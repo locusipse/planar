@@ -39,6 +39,26 @@ To build from source, use the latest stable Zig version pinned in [.zig-version]
 Use `planar --version` to identify the build. For schema upgrades, reversals and
 SQLx compatibility, see [ledger migrations](../migrations/README.md).
 
+The command line is parsed by [etcli](https://github.com/locusipse/etcli-zig)
+from a declared command tree. Every command names its ledger with exactly one
+of `--directory DIR` (the ledger is `DIR/ledger.db`) and `--database FILE`.
+These two flags and `--json` may come before or after the command:
+`planar new T --next n --directory .ledger` and
+`planar --directory .ledger new T --next n` are the same. `planar --help`, and
+`--help` after any command (`planar claim --help`), print help generated from
+the tree; a bare `planar` or `planar migrate` prints help too. Exit codes:
+
+| Code | When |
+|---|---|
+| 0 | The command succeeded, or help or the version was printed. |
+| 2 | The command line is invalid: an unknown command or flag, a missing argument, or a broken rule such as `--item` with `--unattached`. One line on stderr starts `error: `. |
+| 1 | The command failed, such as on an unknown work item or a claim held by someone else. Stderr says `error: planar: <ErrorName>`. |
+
+`make native-test` checks the executable: formatting and lint, the Zig tests
+(`zig build test`: a parse test in each handler file and run tests on a
+temporary ledger), then `native/test_cli.py`, which compares it with the
+Python CLI.
+
 The native commands include `orient`, `list [--all]`, `history`, `export`,
 `setup-hooks` and `capture-head`. History accepts the item, unattached and
 literal search filters listed above. Exports use the workspace snapshot format.

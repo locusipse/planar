@@ -26,8 +26,9 @@ install -m 755 planar-aarch64-macos "$HOME/.local/bin/planar"
 ```
 
 On Linux, use `planar-aarch64-linux-musl` as the source for `install`.
-The binary includes SQLite. Git capture requires Git. For a source build
-with `make native`, see the [standalone CLI](docs/spec.md#standalone-executable).
+The binary includes SQLite. Git capture requires Git. For a source build,
+run `git submodule update --init` once, then `make native`; see the
+[standalone CLI](docs/spec.md#standalone-executable).
 
 The Python CLI is also available from this checkout with Python 3.12 or newer:
 
