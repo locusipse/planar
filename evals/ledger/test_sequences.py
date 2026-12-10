@@ -198,5 +198,36 @@ class Item(unittest.TestCase):
         self.assertEqual(holder["work_items"][0]["claim"]["holder"], "other")
 
 
+class Handoff(unittest.TestCase):
+    """TEST-4d: a transfer freezes the item at its old home; accepting twice gives one item."""
+
+    def setUp(self) -> None:
+        self.fixture = support.Fixture()
+        self.addCleanup(self.fixture.close)
+
+    def test_transfer_and_accept(self) -> None:
+        source, dest = self.fixture.copy(), self.fixture.other
+        home = run_line(dest, skill_line("handoff", "planar home"))
+        packet = self.fixture.tmp / "scratch" / "packet.json"
+        packet.parent.mkdir()
+        run_line(source, skill_line("handoff", "planar transfer"), ITEM="1", HOME=home, FILE=str(packet))
+        self.assertTrue(packet.is_file())
+        for ledger in (source, dest):
+            self.assertFalse(packet.resolve().is_relative_to(ledger.resolve()))
+        accept = skill_line("handoff", "planar accept")
+        first = run_line(dest, accept, FILE=str(packet))
+        self.assertEqual(run_line(dest, accept, FILE=str(packet)), first)
+        frozen = support.run(source, ["update", "1", "--next", "x"])
+        self.assertEqual(frozen.returncode, 1)
+        self.assertIn("AuthorityTransferred", frozen.stderr)
+
+    def test_packet_inside_ledger_is_refused(self) -> None:
+        source = self.fixture.copy()
+        result = support.run(source, self.fixture.fill("planar transfer <ITEM> --to <HOME> --out <FILE>")[:-1]
+                             + [str(source / "packet.json")])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("PacketInsideLedger", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
