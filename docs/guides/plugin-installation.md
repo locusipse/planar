@@ -1,7 +1,7 @@
 # Installing the deprecated plugins
 
 The spec plugin (`planar`) and the conductor plugin are deprecated
-([ADR 0013](../adr/0013-deprecate-the-spec-and-conductor-plugins.md)): they
+([ADR 0013](https://github.com/locusipse/products/blob/main/planar/adrs/planar-0013-deprecate-the-spec-and-conductor-plugins.md)): they
 serve only projects already under way. Write new specs with
 [Forma](https://github.com/locusipse/forma); loops run in Centurion.
 
@@ -16,7 +16,7 @@ The plugin stores specs as files and runs inside the host:
 Where an engine would clearly have helped, that gap is recorded rather than
 patched over, so that any future tooling has to show it is needed first.
 What the plugin does, its commands, the method and its review roles are in the
-[spec](../spec.md).
+[spec](https://github.com/locusipse/products/blob/main/planar/specs/spec.md).
 
 ## From the repository marketplace
 
@@ -43,4 +43,4 @@ same name may already be registered to another source; resolve that in the
 host CLI before installation.
 
 What has been verified on Claude Code and on Codex, and what is still
-pending, is in the spec's [Status](../spec.md#status).
+pending, is in the spec's [Status](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#status).
