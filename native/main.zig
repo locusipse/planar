@@ -74,7 +74,7 @@ comptime {
 
 /// Call the handler file of the command that matched. The switch is
 /// exhaustive: a leaf without a line here does not compile.
-fn runCommand(ctx: *Context, command: cli.ResultUnion(root)) !void {
+pub fn runCommand(ctx: *Context, command: cli.ResultUnion(root)) !void {
     switch (command) {
         .orient => |args| try handlers.ledger.orient.run(ctx, args),
         .list => |args| try handlers.ledger.list.run(ctx, args),
