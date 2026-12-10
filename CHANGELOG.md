@@ -7,6 +7,8 @@ What changed in each release of Planar, newest first.
 - The standalone CLI finds its ledger from `--ledger PATH` or the
   `PLANAR_LEDGER` variable, a directory or a database file; `--directory`
   and `--database` still win (P-61).
+- The ledger plugin (0.2.0) leaves the ledger to the CLI: its commands name
+  none, and `PLANAR_LEDGER` reaches the CLI directly (P-61).
 - Correct the help for `history --search`: it ignores case only (P-59; #51).
 - Add the ledger plugin: skills for Claude Code and Codex over the CLI, with
   model-free tests in `make plugin-test` (P-55; #45, #46, #47, #48).

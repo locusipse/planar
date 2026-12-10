@@ -60,10 +60,12 @@ def cli_lines() -> list[tuple[Path, str]]:
 
 
 def run(ledger: Path, args: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
-    """Run the CLI as a skill does: executable, ledger flag, path, --json, the command."""
+    """Run the CLI as a skill does: executable, --json, the command, with the
+    ledger in PLANAR_LEDGER."""
     return subprocess.run(
-        [planar_bin(), "--directory", str(ledger), "--json", *args],
+        [planar_bin(), "--json", *args],
         capture_output=True, text=True, cwd=cwd, check=False,
+        env={**os.environ, "PLANAR_LEDGER": str(ledger)},
     )
 
 

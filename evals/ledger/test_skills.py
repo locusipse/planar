@@ -92,10 +92,10 @@ class Resolve(unittest.TestCase):
         return out.stdout.splitlines()
 
     def test_directory(self) -> None:
-        self.assertEqual(self.resolve(PLANAR_LEDGER=str(self.dir), PLANAR_BIN=support.planar_bin())[0], "--directory")
+        self.assertEqual(self.resolve(PLANAR_LEDGER=str(self.dir), PLANAR_BIN=support.planar_bin())[0], "set")
 
     def test_database_file(self) -> None:
-        self.assertEqual(self.resolve(PLANAR_LEDGER=str(self.file), PLANAR_BIN=support.planar_bin())[0], "--database")
+        self.assertEqual(self.resolve(PLANAR_LEDGER=str(self.file), PLANAR_BIN=support.planar_bin())[0], "set")
 
     def test_unset(self) -> None:
         self.assertEqual(self.resolve(PLANAR_BIN=support.planar_bin())[0], "unset")

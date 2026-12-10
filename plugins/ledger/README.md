@@ -24,9 +24,9 @@ The skills arrive one change at a time; `skills/` lists those that exist.
 
 The skills need the Planar CLI and a ledger:
 
-- `PLANAR_LEDGER`: a ledger directory, as `planar --directory` takes it, or
-  a database file. When it is unset, a skill asks which ledger to use
-  and runs nothing.
+- `PLANAR_LEDGER`: a ledger directory or a database file. The CLI reads it
+  as `--ledger`; releases up to 0.1.0-native.6 do not. When it is unset, a skill
+  asks which ledger to use and runs nothing.
 - `PLANAR_BIN`: the executable, when it is not `planar` on `PATH`.
 
 Set both in the environment the host starts with. How a skill uses them is

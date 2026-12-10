@@ -2,7 +2,8 @@
 
 Implements PRD-R6 (public CLI only), PRD-R7 (find the ledger, or ask),
 PRD-R10 (held items and errors), TS-2, TS-8 and TS-9 of proposal 0003
-(P-55); layout entry LAY-4.
+(P-55); layout entry LAY-4. Since proposal 0005 (P-61) the CLI reads
+`PLANAR_LEDGER` itself.
 
 Every skill of this plugin reads this file in full before its first command
 and follows it exactly. It is the only place that says how a skill finds the
@@ -13,17 +14,18 @@ CLI and the ledger, how it builds a command, and how it reads the result.
 Before the first `planar` command of a skill, run this block once, as it is:
 
 ```sh resolve
-if [ -d "${PLANAR_LEDGER:-}" ]; then echo "--directory"; elif [ -f "${PLANAR_LEDGER:-}" ]; then echo "--database"; else echo "unset"; fi
+if [ -e "${PLANAR_LEDGER:-}" ]; then echo "set"; else echo "unset"; fi
 command -v "${PLANAR_BIN:-planar}" || echo "missing"
 ```
 
-- The first line says how to name the ledger: `--directory` when
-  `PLANAR_LEDGER` is a ledger directory, `--database` when it is a
-  database file.
+- `set`: `PLANAR_LEDGER` names an existing ledger directory or database
+  file, and the CLI reads it: commands name no ledger.
 - `unset`: run no `planar` command. Tell the person that no ledger is
   selected, and ask which one to use: a directory or a database file. Say
   that setting `PLANAR_LEDGER` in their environment saves the question next
-  time. Never guess a path, and never search the disk for one.
+  time. Never guess a path, and never search the disk for one. When they
+  name one, add `--ledger "<their path>"` after `--json` in every command of
+  the skill.
 - The second line is the executable: `PLANAR_BIN`, or `planar` on `PATH`.
   `missing`: say that the Planar CLI was not found and stop.
 
@@ -36,11 +38,11 @@ out the ledger and `--json`, and marks each value to fill in as `<NAME>`:
 planar orient --offline
 ```
 
-Run it as the executable, the ledger flag, the ledger path, `--json`, then
-the rest of the line, with every value quoted:
+Run it as the executable, `--json`, then the rest of the line, with every
+value quoted. The CLI finds the ledger from `PLANAR_LEDGER`:
 
 ```text
-"$PLANAR_BIN" --directory "$PLANAR_LEDGER" --json orient --offline
+"$PLANAR_BIN" --json orient --offline
 ```
 
 Fill each `<NAME>` with the value the person gave or a previous result
@@ -53,6 +55,8 @@ returned. Never fill one with a value you made up.
   `error: planar: <Name>`. Report the name. For `ClaimMismatch` the work
   item is held under a lease: read its holder with the command below and
   report it. For `AuthorityTransferred` the item has moved to another home.
+  For `LedgerNotFound` the ledger path names nothing: ask for the right one,
+  as for `unset`.
 - **Exit 2.** The command line was invalid. Report it as a fault in this
   skill, with the line you ran.
 
