@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- Add the ledger plugin: skills for Claude Code and Codex over the CLI, with
+  model-free tests in `make plugin-test` (P-55; #45, #46, #47, #48).
 - Deprecate the spec and conductor plugins (ADR 0013) (#32).
 - Add module comments to the native Zig files (#31).
 - Run the ledger workflow by hand only (#30).

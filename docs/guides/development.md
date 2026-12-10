@@ -8,6 +8,17 @@ This guide adds the detail of the ledger and evaluation targets.
 
 Run `make ledger-test` for the work ledger and Git hook integration.
 
+## The ledger plugin
+
+Run `make plugin-test` after changing `plugins/ledger/` or `evals/ledger/`. It
+builds the native CLI and runs the plugin's model-free tests with it: every
+`planar` line in a skill or reference must parse, no plugin file may name a
+private path or a lease command, each skill's command sequence must give the
+expected ledger state on a scratch ledger, and the manifests and skills must
+keep their form. To try the plugin in Claude Code without installing it, run
+`claude --plugin-dir ./plugins/ledger`; installing it changes the host's
+configuration (`make install HOST=claude PLUGIN=ledger`).
+
 Run commands from the repository root or the worktree containing the Makefile.
 `make` defaults to `make help`. Installing and removing the deprecated
 plugins is in [plugin installation](plugin-installation.md#from-a-local-checkout).

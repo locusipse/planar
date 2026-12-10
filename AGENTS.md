@@ -6,9 +6,11 @@ Guidance for coding agents working in this repository.
 
 Planar ships a SQLite-backed work ledger in `ledger/`. Its standalone CLI
 tracks work across sessions and ledger homes. Run `make ledger-test` after
-changing the ledger. The same repository still ships the spec skills for
-Claude Code and Codex under the `planar` plugin name and the conductor plugin
-under `plugins/conductor/`. Both are deprecated
+changing the ledger. The ledger plugin in `plugins/ledger/` gives Claude Code
+and Codex skills over that CLI; run `make plugin-test` after changing it.
+The same repository still ships the spec skills for Claude Code and Codex
+under the `planar` plugin name and the conductor plugin under
+`plugins/conductor/`. Both are deprecated
 ([ADR 0013](https://github.com/locusipse/products/blob/main/planar/adrs/planar-0013-deprecate-the-spec-and-conductor-plugins.md)):
 Planar drives no spec and no orchestration. New specs are written with
 [Forma](https://github.com/locusipse/forma), and loops run in Centurion.
@@ -42,7 +44,8 @@ Find the area you're touching and read that source of truth first.
 | Spec shapes, which replace the spec plugin | [Forma PRD](https://github.com/locusipse/products/blob/main/forma/prd.md) |
 | The task lifecycle, loop, escalation, amendments, packets | `plugins/planar/references/` ([lifecycle](plugins/planar/references/lifecycle.md), [loop](plugins/planar/references/loop.md), [escalation](plugins/planar/references/escalation.md), [amendments](plugins/planar/references/amendments.md), [packets](plugins/planar/references/packets.md)) |
 | What differs between Claude Code and Codex | [plugins/planar/references/hosts.md](plugins/planar/references/hosts.md) |
-| Skills, agents, manifests and the marketplace catalog | `plugins/planar/`, `plugins/conductor/`, [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json); style in [project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins) |
+| The ledger plugin: its skills over the CLI, how a skill finds the ledger, the host contract, its tests | [plugins/ledger/README.md](plugins/ledger/README.md), [references/cli.md](plugins/ledger/references/cli.md), [references/hosts.md](plugins/ledger/references/hosts.md), `evals/ledger/`. Run `make plugin-test`. |
+| Skills, agents, manifests and the marketplace catalog | `plugins/ledger/`, `plugins/planar/`, `plugins/conductor/`, [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json); style in [project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins) |
 | Evals: the harness, cases, measurements, gates | [docs/evals/README.md](docs/evals/README.md), then [evals/README.md](evals/README.md) |
 | Python in `ledger/` and `evals/` | [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python) |
 | Formal models (TLA+) of routing, spec gates, task lifecycle | [docs/formal/README.md](docs/formal/README.md) |
