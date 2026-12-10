@@ -31,5 +31,5 @@ pub fn rows(ctx: Context, json: bool, value: std.json.Value) !void {
     if (json) {
         try ctx.write(try std.json.Stringify.valueAlloc(ctx.c.a, value, .{}));
         try ctx.write("\n");
-    } else try @import("view.zig").show(ctx.c, value);
+    } else try @import("view.zig").show(ctx.out, value);
 }
