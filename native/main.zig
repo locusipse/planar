@@ -1,8 +1,9 @@
 const std = @import("std");
 const capture = @import("capture.zig");
-const Db = @import("sqlite.zig").Db;
 const work = @import("work.zig");
-const Dir = std.Io.Dir;
+const session = @import("session.zig");
+const output = @import("output.zig");
+const Context = @import("context.zig").Context;
 const eq = std.mem.eql;
 const usage =
     \\planar (--directory DIR | --database FILE) [--json] COMMAND
@@ -132,82 +133,39 @@ const Options = struct {
         return o;
     }
 };
-fn openLedger(c: capture.Context, path: [:0]const u8, down: bool) !Db {
-    const db = try Db.open(path);
-    errdefer db.close();
-    try db.exec("PRAGMA foreign_keys=ON; BEGIN IMMEDIATE");
-    const ver = try db.scalar(c.a, "PRAGMA user_version", &.{});
-    const marker = try db.scalar(c.a, "PRAGMA application_id", &.{});
-    const migrations = @import("migrations.zig");
-    const legacy = eq(u8, ver, "1") and eq(u8, marker, "0");
-    if (legacy) {
-        if (down) return error.NoAppliedMigration;
-        try migrations.prepareLegacy(c, db);
-    } else if (eq(u8, ver, "0") and eq(u8, marker, "0")) {
-        const tables = try db.scalar(c.a, "SELECT count(*) FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'", &.{});
-        if (!eq(u8, tables, "0")) return error.UnrecognizedLedger;
-    } else if (!eq(u8, ver, "2") or !eq(u8, marker, "1347178066")) return error.UnsupportedLedger;
-    try migrations.run(c, db, down);
-    if (legacy) try migrations.finishLegacy(db);
-    return db;
-}
-// Resolve symlinked parents even when the final database has not been created.
-fn canonical(c: capture.Context, path: []const u8) anyerror![]const u8 {
-    return Dir.cwd().realPathFileAlloc(c.io, path, c.a) catch |err| switch (err) {
-        error.FileNotFound => try std.fs.path.join(c.a, &.{ try canonical(c, std.fs.path.dirname(path) orelse return err), std.fs.path.basename(path) }),
-        else => return err,
-    };
-}
 fn run(init: std.process.Init) !void {
-    const c = capture.Context{ .io = init.io, .a = init.arena.allocator() };
+    const ctx = try Context.init(init.io, init.arena.allocator());
+    const c = ctx.c;
     const args = try init.minimal.args.toSlice(c.a);
-    const out = std.Io.File.stdout();
-    if (args.len == 2 and eq(u8, args[1], "--help")) return out.writeStreamingAll(c.io, usage);
-    if (args.len == 2 and eq(u8, args[1], "--version")) return out.writeStreamingAll(c.io, "planar 0.1.0-native.6\n");
+    if (args.len == 2 and eq(u8, args[1], "--help")) return ctx.write(usage);
+    if (args.len == 2 and eq(u8, args[1], "--version")) return ctx.write("planar 0.1.0-native.6\n");
     const o = try Options.parse(args[1..]);
     var mutation = if (o.work_cmd) |cmd| try work.parse(c.a, cmd, o.work_argv) else null;
-    const cwd = try std.process.currentPathAlloc(c.io, c.a);
     if (o.work_cmd == .@"record-commit") {
         const m = &mutation.?;
-        m.repo = try canonical(c, try std.fs.path.resolve(c.a, &.{ cwd, m.repo.? }));
+        m.repo = try session.canonical(c, try std.fs.path.resolve(c.a, &.{ ctx.cwd, m.repo.? }));
         m.subject = m.subject[0 .. std.mem.indexOfAny(u8, m.subject, "\r\n") orelse m.subject.len];
     }
-    const requested = if (o.directory) |dir| try std.fs.path.resolve(c.a, &.{ cwd, dir, "ledger.db" }) else try std.fs.path.resolve(c.a, &.{ cwd, o.database.? });
-    const file = try canonical(c, requested);
-    const parent = std.fs.path.dirname(file) orelse return error.Usage;
-    const standard = eq(u8, std.fs.path.basename(file), "ledger.db");
-    const dir = if (standard) parent else try std.fmt.allocPrint(c.a, "{s}.receipts", .{file});
-    var packet_path: ?[]const u8 = null;
-    if (o.work_cmd == .transfer) {
-        const raw = mutation.?.out.?;
-        const base = try canonical(c, std.fs.path.dirname(raw) orelse ".");
-        packet_path = try std.fs.path.resolve(c.a, &.{ base, std.fs.path.basename(raw) });
-        const dest = try canonical(c, packet_path.?);
-        if (eq(u8, dest, dir) or std.mem.startsWith(u8, dest, try std.mem.concat(c.a, u8, &.{ dir, "/" }))) return error.PacketInsideLedger;
-        for ([_][]const u8{ "", "-wal", "-shm", "-journal" }) |suffix| {
-            if (eq(u8, dest, try std.mem.concat(c.a, u8, &.{ file, suffix }))) return error.UnsafePacketDestination;
-        }
-    }
-    const pending = try std.fs.path.join(c.a, &.{ dir, "pending" });
+    const p = try session.paths(ctx, o.directory, o.database);
+    const packet_path = if (o.work_cmd == .transfer) try session.packetPath(ctx, p, mutation.?.out.?) else null;
     if (eq(u8, o.command, "setup-hooks")) {
-        if (!standard) return error.NonstandardHookDatabase;
-        const message = try c.child(&.{ "/bin/sh", "-c", @embedFile("setup.sh"), "planar", o.repo.?, try std.process.executablePathAlloc(c.io, c.a), dir, if (o.dry) "yes" else "no" });
-        try out.writeStreamingAll(c.io, message);
-        return out.writeStreamingAll(c.io, "\n");
+        if (!p.standard) return error.NonstandardHookDatabase;
+        const message = try c.child(&.{ "/bin/sh", "-c", @embedFile("setup.sh"), "planar", o.repo.?, try std.process.executablePathAlloc(c.io, c.a), p.dir, if (o.dry) "yes" else "no" });
+        try ctx.write(message);
+        return ctx.write("\n");
     }
-    if (eq(u8, o.command, "capture-head")) return capture.publish(c, pending);
-    try Dir.cwd().createDirPath(c.io, parent);
-    const db = try openLedger(c, try c.a.dupeSentinel(u8, file, 0), o.migrate_down);
+    if (eq(u8, o.command, "capture-head")) return capture.publish(c, p.pending);
+    const db = try session.open(ctx, p, o.migrate_down);
     defer db.close();
     if (eq(u8, o.command, "migrate")) {
         try db.exec("COMMIT");
         return;
     }
     if (o.snapshot) |source| try @import("snapshot.zig").load(c, db, source, eq(u8, o.command, "restore"));
-    try capture.drain(c, db, pending, mutation != null);
+    try session.drain(ctx, db, p, mutation != null);
     if (o.snapshot != null) {
         try db.exec("COMMIT");
-        if (o.json) try out.writeStreamingAll(c.io, "null\n");
+        if (o.json) try ctx.write("null\n");
         return;
     }
     if (o.work_cmd) |cmd| {
@@ -217,39 +175,23 @@ fn run(init: std.process.Init) !void {
             try @import("queries.zig").writeJson(c, packet_path.?, result);
             result = try std.json.Stringify.valueAlloc(c.a, mutation.?.out.?, .{});
         }
-        if (!o.json and eq(u8, result, "null")) return;
-        const value = (try std.json.parseFromSlice(std.json.Value, c.a, result, .{})).value;
-        const rendered = if (o.json) result else switch (value) {
-            .string => value.string,
-            .object => try std.json.Stringify.valueAlloc(c.a, value, .{ .whitespace = .indent_2 }),
-            else => result,
-        };
-        try out.writeStreamingAll(c.io, rendered);
-        return out.writeStreamingAll(c.io, "\n");
+        return output.workResult(ctx, o.json, result);
     }
     const queries = @import("queries.zig");
     if (eq(u8, o.command, "export")) {
         const stamp = try db.scalar(c.a, "SELECT strftime('%Y-%m-%dT%H-%M-%SZ','now')", &.{});
-        const dest = o.destination orelse try std.fmt.allocPrint(c.a, "{s}/export-{s}.json", .{ dir, stamp });
-        const resolved = try canonical(c, try std.fs.path.resolve(c.a, &.{ cwd, dest }));
-        for ([_][]const u8{ "", "-wal", "-shm", "-journal" }) |suffix| {
-            if (eq(u8, resolved, try std.mem.concat(c.a, u8, &.{ file, suffix }))) return error.UnsafeExportDestination;
-        }
+        const dest = o.destination orelse try std.fmt.allocPrint(c.a, "{s}/export-{s}.json", .{ p.dir, stamp });
+        try session.checkExportPath(ctx, p, dest);
         try queries.writeExport(c, db, dest);
-        const printed = if (o.json) try std.json.Stringify.valueAlloc(c.a, dest, .{}) else dest;
-        try out.writeStreamingAll(c.io, printed);
-        return out.writeStreamingAll(c.io, "\n");
+        return output.path(ctx, o.json, dest);
     }
     const is_orient = eq(u8, o.command, "orient");
-    const result = if (!is_orient) try queries.read(c, db, o.command, o.all, o.item, o.unattached) else try db.scalar(c.a, @embedFile("rows.sql") ++ @embedFile("orient.sql"), &.{ file, o.events });
+    const result = if (!is_orient) try queries.read(c, db, o.command, o.all, o.item, o.unattached) else try db.scalar(c.a, @embedFile("rows.sql") ++ @embedFile("orient.sql"), &.{ p.file, o.events });
     try db.exec("COMMIT");
     var parsed = try std.json.parseFromSlice(std.json.Value, c.a, result, .{});
     if (o.search) |term| try queries.filter(c, &parsed.value, term);
     if (is_orient and !o.offline) try @import("view.zig").checkPrs(c, &parsed.value);
-    if (o.json) {
-        try out.writeStreamingAll(c.io, try std.json.Stringify.valueAlloc(c.a, parsed.value, .{}));
-        try out.writeStreamingAll(c.io, "\n");
-    } else try @import("view.zig").show(c, parsed.value);
+    try output.rows(ctx, o.json, parsed.value);
 }
 extern fn umask(mode: std.posix.mode_t) std.posix.mode_t;
 pub fn main(init: std.process.Init) void {
