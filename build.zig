@@ -44,22 +44,35 @@ pub fn build(b: *std.Build) void {
         .root_source_file = .{ .cwd_relative = b.pathJoin(&.{ generated, "migration_catalog.zig" }) },
     });
 
+    const imports: []const std.Build.Module.Import = &.{
+        .{ .name = "migration_catalog", .module = catalog },
+        .{ .name = "cli", .module = etcli.module("cli") },
+    };
     const planar = b.createModule(.{
         .root_source_file = b.path("native/main.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
-        .imports = &.{
-            .{ .name = "migration_catalog", .module = catalog },
-            .{ .name = "cli", .module = etcli.module("cli") },
-        },
+        .imports = imports,
     });
     planar.linkLibrary(sqlite);
 
     const exe = b.addExecutable(.{ .name = "planar", .root_module = planar });
     b.installArtifact(exe);
 
+    // The test step runs the unit and parse tests under main.zig, then the
+    // handler run tests on a temporary ledger.
     const test_step = b.step("test", "Run the native Zig tests");
     const tests = b.addTest(.{ .root_module = planar });
     test_step.dependOn(&b.addRunArtifact(tests).step);
+    const runs_module = b.createModule(.{
+        .root_source_file = b.path("native/handlers_test.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = imports,
+    });
+    runs_module.linkLibrary(sqlite);
+    const runs = b.addTest(.{ .root_module = runs_module });
+    test_step.dependOn(&b.addRunArtifact(runs).step);
 }
