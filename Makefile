@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help ledger-test install uninstall install-codex uninstall-codex install-claude uninstall-claude evals-setup evals-test evals-plan evals-run evals-evidence-test evals-claude-token evals
+.PHONY: help ledger-test plugin-test install uninstall install-codex uninstall-codex install-claude uninstall-claude evals-setup evals-test evals-plan evals-run evals-evidence-test evals-claude-token evals
 
 CASE ?= fresh-interrupted-review
 # Export values so shell expansion preserves literal paths.
@@ -11,28 +11,33 @@ override EVALS_OUTPUT_ROOT := $(value EVALS_OUTPUT_ROOT)
 override EVALS_PROJECT_DIR := $(value EVALS_PROJECT_DIR)
 override CASE := $(value CASE)
 override HOST := $(value HOST)
+PLUGIN ?= planar
 PLANAR_REPO_ROOT := $(CURDIR)
 export PLANAR_REPO_ROOT EVALS_OUTPUT_ROOT EVALS_PROJECT_DIR CASE AUTH_FILE REVIEW_FILE HOST
 
 help:
-	@printf '%s\n' 'Planar developer commands:' '  zig-lint / sql-lint / sqlx-test  Check first-party Zig, SQL and migration interoperability' '  check-zig-latest  Compare compiler pin with upstream stable (online)' '  native / native-test  Build and verify the standalone Zig ledger' '  ledger-test   Test the standalone work ledger and its Git integration' '  install / uninstall HOST=codex|claude  Select one host' '  install-codex / uninstall-codex  Install/remove the local plugin in Codex' '  install-claude / uninstall-claude Install/remove the local plugin in Claude Code' '  evals-setup  Install locked evaluation dependencies' '  evals-test   Run adapter, case and experiment tests without a model' '  evals-evidence-test  Check explicitly selected retained evidence' '  evals-plan   Preflight CASE (default: fresh-interrupted-review)' '  evals-run    Execute reviewed CASE (requires AUTH_FILE and REVIEW_FILE)' '  evals-claude-token  Create the private Claude token file for AUTH_FILE (interactive)' '  evals        Run no-model evaluation tests'
+	@printf '%s\n' 'Planar developer commands:' '  zig-lint / sql-lint / sqlx-test  Check first-party Zig, SQL and migration interoperability' '  check-zig-latest  Compare compiler pin with upstream stable (online)' '  native / native-test  Build and verify the standalone Zig ledger' '  ledger-test   Test the standalone work ledger and its Git integration' '  plugin-test   Build the native CLI and run the ledger plugin'"'"'s model-free tests' '  install / uninstall HOST=codex|claude [PLUGIN=planar|ledger]  Select one host and plugin' '  install-codex / uninstall-codex  Install/remove the local plugin in Codex' '  install-claude / uninstall-claude Install/remove the local plugin in Claude Code' '  evals-setup  Install locked evaluation dependencies' '  evals-test   Run adapter, case and experiment tests without a model' '  evals-evidence-test  Check explicitly selected retained evidence' '  evals-plan   Preflight CASE (default: fresh-interrupted-review)' '  evals-run    Execute reviewed CASE (requires AUTH_FILE and REVIEW_FILE)' '  evals-claude-token  Create the private Claude token file for AUTH_FILE (interactive)' '  evals        Run no-model evaluation tests'
 
 ledger-test:
 	python3 -m unittest discover -s ledger
+
+# The ledger plugin's model-free tests (proposal 0003, P-55, TS-11).
+plugin-test: native
+	PLANAR_BIN="$(CURDIR)/$(NATIVE_OUT)/planar" python3 -m unittest discover -s evals/ledger -t .
 
 install uninstall:
 	@case "$$HOST" in codex|claude) $(MAKE) "$@-$$HOST" ;; *) printf '%s\n' 'HOST must be codex or claude' >&2; exit 2 ;; esac
 
 install-codex:
 	codex plugin marketplace add "$$PLANAR_REPO_ROOT"
-	codex plugin add planar@planar
+	codex plugin add $(PLUGIN)@planar
 uninstall-codex:
-	codex plugin remove planar@planar
+	codex plugin remove $(PLUGIN)@planar
 install-claude:
 	claude plugin marketplace add "$$PLANAR_REPO_ROOT"
-	claude plugin install planar@planar
+	claude plugin install $(PLUGIN)@planar
 uninstall-claude:
-	claude plugin uninstall planar@planar --keep-data
+	claude plugin uninstall $(PLUGIN)@planar --keep-data
 
 evals-setup:
 	uv sync --project evals --locked
