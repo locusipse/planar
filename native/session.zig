@@ -6,6 +6,7 @@ const std = @import("std");
 const capture = @import("capture.zig");
 const Db = @import("sqlite.zig").Db;
 const Context = @import("context.zig").Context;
+const work = @import("work.zig");
 const Dir = std.Io.Dir;
 const eq = std.mem.eql;
 
@@ -96,6 +97,23 @@ pub fn open(ctx: Context, p: Paths, down: bool) !Db {
 /// the ledger.
 pub fn drain(ctx: Context, db: Db, p: Paths, mutation: bool) !void {
     try capture.drain(ctx.c, db, p.pending, mutation);
+}
+
+/// Run one work command against the ledger in one transaction: resolve the
+/// ledger, check a transfer packet's destination, open the ledger, drain
+/// receipts, execute and commit, then write a transfer's packet. Returns the
+/// command's JSON result; for a transfer, the packet's path as JSON.
+pub fn runWork(ctx: Context, directory: ?[]const u8, database: ?[]const u8, cmd: work.Command, args: work.Args) ![]const u8 {
+    const p = try paths(ctx, directory, database);
+    const packet = if (cmd == .transfer) try packetPath(ctx, p, args.out.?) else null;
+    const db = try open(ctx, p, false);
+    defer db.close();
+    try drain(ctx, db, p, true);
+    const result = try work.execute(ctx.c, db, cmd, args);
+    try db.exec("COMMIT");
+    if (cmd != .transfer) return result;
+    try @import("queries.zig").writeJson(ctx.c, packet.?, result);
+    return std.json.Stringify.valueAlloc(ctx.c.a, args.out.?, .{});
 }
 
 /// Resolve symlinked parents even when the final path has not been created.

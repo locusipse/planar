@@ -1,6 +1,6 @@
-//! The work commands: their names, argument parsing, and the transaction that
-//! runs each against the ledger. It does not print results or open the
-//! database.
+//! The work commands: their names, their arguments, and the transaction that
+//! runs each against the ledger. It does not parse the command line, print
+//! results or open the database.
 const std = @import("std");
 const Context = @import("capture.zig").Context;
 const Db = @import("sqlite.zig").Db;
@@ -31,117 +31,11 @@ pub const Args = struct {
     branch: ?[]const u8 = null,
     commit: ?[]const u8 = null,
 };
-fn has(words: []const u8, field: []const u8) bool {
-    var it = std.mem.tokenizeScalar(u8, words, ' ');
-    while (it.next()) |word| if (std.mem.eql(u8, word, field)) return true;
-    return false;
-}
-fn number(s: []const u8) !i64 {
-    return std.fmt.parseInt(i64, s, 10) catch error.Usage;
-}
-pub fn parse(a: std.mem.Allocator, cmd: Command, argv: []const [:0]const u8) !Args {
-    const options = switch (cmd) {
-        .transfer => "to out holder generation",
-        .accept => "",
-        .new => "next status repo pr",
-        .update => "title next status repo pr holder generation",
-        .link => "kind holder generation",
-        .event => "item repo branch commit actor holder generation",
-        .claim => "holder seconds",
-        .renew => "holder seconds generation note",
-        .release, .complete => "holder generation note",
-        .home, .dependencies => "",
-        .@"part-of" => "parent clear home holder generation",
-        .@"blocked-by" => "home holder generation",
-        .attribute => "repo actor next holder generation",
-        .attach => "repo holder generation",
-        .@"record-commit" => "repo commit subject branch",
-    };
-    var result: Args = .{};
-    var repos: std.ArrayList([]const u8) = .empty;
-    var prs: std.ArrayList([]const u8) = .empty;
-    var positions: std.ArrayList([]const u8) = .empty;
-    var actor_given = false;
-    var literal = false;
-    var i: usize = 0;
-    while (i < argv.len) : (i += 1) {
-        const arg = argv[i];
-        if (!literal and std.mem.eql(u8, arg, "--")) {
-            literal = true;
-            continue;
-        }
-        if (literal or !std.mem.startsWith(u8, arg, "--")) {
-            try positions.append(a, arg);
-            continue;
-        }
-        const key = arg[2..];
-        if (!has(options, key)) return error.Usage;
-        if (std.mem.eql(u8, key, "clear")) {
-            result.clear = true;
-            continue;
-        }
-        if (i + 1 >= argv.len or std.mem.startsWith(u8, argv[i + 1], "--")) return error.Usage;
-        i += 1;
-        const val = argv[i];
-        if (std.mem.eql(u8, key, "actor")) actor_given = true;
-        if (std.mem.eql(u8, key, "repo")) {
-            if (cmd == .new or cmd == .update) try repos.append(a, val) else result.repo = val;
-        } else if (std.mem.eql(u8, key, "pr")) {
-            try prs.append(a, val);
-        } else if (std.mem.eql(u8, key, "home")) {
-            result.external_home = val;
-        } else if (std.mem.eql(u8, key, "parent")) {
-            result.target_id = try number(val);
-        } else if (std.mem.eql(u8, key, "item")) {
-            result.item = try number(val);
-        } else if (std.mem.eql(u8, key, "seconds")) {
-            result.seconds = try number(val);
-        } else if (std.mem.eql(u8, key, "generation")) {
-            result.generation = try number(val);
-        } else {
-            inline for (.{ "to", "out", "title", "next", "status", "kind", "actor", "holder", "note", "commit", "branch", "subject" }) |name| {
-                if (std.mem.eql(u8, key, name)) @field(result, name) = val;
-            }
-        }
-    }
-    const count = positions.items.len;
-    const valid_count = switch (cmd) {
-        .home, .@"record-commit" => count == 0,
-        .link, .@"blocked-by", .attach => count == 2,
-        .attribute => count == 1 or count == 2,
-        else => count == 1,
-    };
-    if (!valid_count) return error.Usage;
-    if (cmd == .attribute and !actor_given) return error.Usage;
-    if (cmd == .@"record-commit" and (result.repo == null or result.commit == null)) return error.Usage;
-    if (cmd == .@"part-of" and result.clear == (result.target_id != null)) return error.Usage;
-    if (cmd == .@"blocked-by") result.target_id = try number(positions.items[1]);
-    if ((cmd == .attribute or cmd == .attach) and count == 2) result.commit = positions.items[1];
-    switch (cmd) {
-        .new => {
-            result.title = positions.items[0];
-            if (result.next == null) return error.Usage;
-        },
-        .accept => result.target = positions.items[0],
-        .event => result.summary = positions.items[0],
-        .home, .@"record-commit" => {},
-        else => result.item = try number(positions.items[0]),
-    }
-    if (cmd == .transfer and (result.out == null or result.to == null)) return error.Usage;
-    if (cmd == .link) result.target = positions.items[1];
-    if (result.status) |status| if (!has("active blocked done", status)) return error.Usage;
-    if (!has("adr doc inbox pr other", result.kind)) return error.Usage;
-    switch (cmd) {
-        .claim, .renew, .release, .complete => {
-            if (result.holder == null or (cmd != .claim and result.generation == null)) return error.Usage;
-            if (std.mem.trim(u8, result.holder.?, " \t\r\n").len == 0) return error.EmptyHolder;
-            if (result.seconds < 1 or result.seconds > 31536000) return error.InvalidLeaseDuration;
-        },
-        else => {},
-    }
-    result.repos = repos.items;
-    result.prs = prs.items;
-    return result;
+/// The lease rules the command line cannot state: a holder that is not blank
+/// and a duration from one second to a year. Run before the ledger is opened.
+pub fn checkLease(args: Args) !void {
+    if (std.mem.trim(u8, args.holder.?, " \t\r\n").len == 0) return error.EmptyHolder;
+    if (args.seconds < 1 or args.seconds > 31536000) return error.InvalidLeaseDuration;
 }
 
 pub const Tx = struct {

@@ -468,20 +468,68 @@ class NativeLedger(unittest.TestCase):
             ("part-of", "1"),
             ("claim", "1"),
         ]
-        for args in usage:
-            with self.subTest(args=args):
-                self.assertEqual(self.cli(*args, check=False).returncode, 2)
-        no_ledger = subprocess.run([BINARY, "list"], capture_output=True, text=True)
-        self.assertEqual(no_ledger.returncode, 2)
-        both = subprocess.run([BINARY, "--directory", self.directory, "--database", self.root / "other.db", "list"],
-                              capture_output=True, text=True)
-        self.assertEqual(both.returncode, 2)
+        runs = [self.cli(*args, check=False) for args in usage]
+        runs.append(subprocess.run([BINARY, "list"], capture_output=True, text=True))
+        runs.append(subprocess.run([BINARY, "--directory", self.directory, "--database", self.root / "other.db", "list"],
+                                   capture_output=True, text=True))
+        for result in runs:
+            with self.subTest(args=result.args[1:]):
+                self.assertEqual(result.returncode, 2)
+                self.assertRegex(result.stderr, r"\Aerror: [^\n]*\n\Z")
         for args, name in ((("claim", "99", "--holder", "a"), "UnknownWorkItem"),
                            (("claim", "1", "--holder", "a", "--seconds", "0"), "InvalidLeaseDuration")):
             with self.subTest(args=args):
                 result = self.cli(*args, check=False)
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(result.stderr, f"error: planar: {name}\n")
+
+
+    def test_version_and_help(self):
+        """Version and generated help (TEST-3 of specs/cli-on-etcli)."""
+        version = subprocess.run([BINARY, "--version"], capture_output=True, text=True)
+        self.assertEqual((version.returncode, version.stdout), (0, "planar 0.1.0-native.6\n"))
+        root = subprocess.run([BINARY, "--help"], capture_output=True, text=True)
+        self.assertEqual(root.returncode, 0)
+        for name in ("orient", "claim", "transfer"):
+            self.assertIn(name, root.stdout)
+        claim = self.cli("claim", "--help")
+        for flag in ("--holder", "--seconds"):
+            self.assertIn(flag, claim.stdout)
+
+    def test_root_flags_after_the_verb(self):
+        """Root flags are accepted after a work verb too (TEST-4 of specs/cli-on-etcli)."""
+        self.cli("new", "One", "--next", "n")
+        after = subprocess.run([BINARY, "new", "T", "--next", "n", "--directory", self.directory, "--json"],
+                               capture_output=True, text=True, check=True)
+        before = subprocess.run([BINARY, "--directory", self.directory, "--json", "new", "T2", "--next", "n"],
+                                capture_output=True, text=True, check=True)
+        ids = [json.loads(result.stdout) for result in (after, before)]
+        self.assertTrue(all(isinstance(i, int) for i in ids))
+        self.assertNotEqual(ids[0], ids[1])
+
+    def test_bare_groups_print_help(self):
+        """A bare group prints its help; with a flag left over it is an error (TEST-5 of specs/cli-on-etcli)."""
+        bare = subprocess.run([BINARY], capture_output=True, text=True)
+        self.assertEqual(bare.returncode, 0)
+        self.assertIn("orient", bare.stdout)
+        migrate = subprocess.run([BINARY, "migrate"], capture_output=True, text=True)
+        self.assertEqual(migrate.returncode, 0)
+        for name in ("up", "down"):
+            self.assertIn(name, migrate.stdout)
+        for args in ((), ("migrate",)):
+            with self.subTest(args=args):
+                result = self.cli(*args, check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertTrue(result.stderr.startswith("error: unknown subcommand"))
+
+    def test_empty_positionals(self):
+        """An empty title or summary is a usage error and changes nothing (TEST-6, O-1 of specs/cli-on-etcli)."""
+        self.cli("new", "Item", "--next", "step")
+        before = self.cli("--json", "history").stdout
+        for args in (("new", "", "--next", "x"), ("event", "")):
+            with self.subTest(args=args):
+                self.assertEqual(self.cli(*args, check=False).returncode, 2)
+        self.assertEqual(self.cli("--json", "history").stdout, before)
 
 
 if __name__ == "__main__":

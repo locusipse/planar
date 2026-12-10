@@ -1,0 +1,45 @@
+//! The `orient` verb: local work, problems and recent history, with the
+//! state of open pull requests unless `--offline`.
+const std = @import("std");
+const cli = @import("cli");
+const Context = @import("../../context.zig").Context;
+const session = @import("../../session.zig");
+const output = @import("../../output.zig");
+const handlers = @import("../../handlers.zig");
+
+pub const cmd: cli.Cmd = .{
+    .name = "orient",
+    .desc = "Show local work, problems and recent history",
+    .flags = &.{
+        .{ .long = "--offline", .kind = .bool, .default = .{ .bool = false }, .desc = "Do not ask GitHub for the state of pull requests" },
+        .{ .long = "--events", .kind = .int, .default = .{ .int = 10 }, .value_name = "N", .validator = eventCount, .desc = "How many recent events to show" },
+    },
+    .doc = .{ .examples = &.{
+        .{ .command = "planar --directory .ledger orient --offline --events 5" },
+    } },
+};
+
+fn eventCount(text: []const u8) ?[]const u8 {
+    _ = std.fmt.parseInt(u32, text, 10) catch return "expected a whole number from 0 to 4294967295";
+    return null;
+}
+
+pub fn run(ctx: *Context, args: anytype) !void {
+    const p = try session.paths(ctx.*, args.directory, args.database);
+    const db = try session.open(ctx.*, p, false);
+    defer db.close();
+    try session.drain(ctx.*, db, p, false);
+    const events = try std.fmt.allocPrint(ctx.c.a, "{d}", .{args.events});
+    const result = try db.scalar(ctx.c.a, @embedFile("../../rows.sql") ++ @embedFile("../../orient.sql"), &.{ p.file, events });
+    try db.exec("COMMIT");
+    var parsed = try std.json.parseFromSlice(std.json.Value, ctx.c.a, result, .{});
+    if (!args.offline) try @import("../../view.zig").checkPrs(ctx.c, &parsed.value);
+    try output.rows(ctx.*, args.json, parsed.value);
+}
+
+test "orient parses its examples" {
+    const args = try handlers.parseExample(cmd, 0, .orient);
+    try std.testing.expect(args.offline);
+    try std.testing.expectEqual(5, args.events);
+    try std.testing.expectEqualStrings(".ledger", args.directory.?);
+}
