@@ -107,8 +107,7 @@ This repository adds:
 - Planar's spec, architecture and ADRs moved out of this repository in change
   P-53 (2026-12-10); this repository keeps none of its own. A change to how
   Planar works updates them where they now live, as its own pull request with
-  the same change ID
-  ([changes](https://github.com/locusipse/project-standards/blob/main/general/changes.md)).
+  the same change ID.
 - Update affected documentation in the same change as behavior, interfaces,
   commands, configuration, or test coverage. For eval changes, check
   [docs/evals/](docs/evals/README.md) when a case, launch path, verifier,
