@@ -78,7 +78,11 @@ repository. How it works: [the inbox pattern](https://github.com/locusipse/proje
 - `plugins/planar/` is the installable Planar plugin root. Keep its manifests,
   skills, agents, references, profiles, workflows and examples inside it.
 - `.claude-plugin/marketplace.json` at the repository root is the marketplace
-  catalog; its entries point to `./plugins/planar` and `./plugins/conductor`.
+  catalog; its entries point to `./plugins/planar`, `./plugins/conductor` and
+  `./plugins/ledger`.
+- `plugins/ledger/` is the ledger plugin, skills over the public CLI, built in
+  change P-55; it takes the name `planar` once the deprecated plugin leaves.
+  Its model-free tests are in `evals/ledger/`: run `make plugin-test`.
 - Repository guidance, the README, licence and `docs/` stay at the repository
   root. Give additional plugins their own directories under `plugins/` and
   manifest namespaces.
