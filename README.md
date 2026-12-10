@@ -3,7 +3,8 @@
 Planar is the ledger of in-flight work. It records who holds each piece of
 work and the context another person or agent needs to pick it up. It ships a
 standalone command-line program, a Python command-line program over the same
-SQLite database, and a Git hook that captures commits. The repository also
+SQLite database, a Git hook that captures commits, and the ledger plugin:
+skills for Claude Code and Codex over the command line. The repository also
 holds two deprecated plugins, the spec plugin and the conductor.
 
 ## Status
@@ -18,6 +19,11 @@ between ledger homes. The spec and conductor plugins are deprecated
 they serve only projects already under way and get no new features. What has
 been verified for them on Claude Code and Codex, and what is pending, is in
 the spec's [Status](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#status).
+
+The ledger plugin (`plugins/ledger/`) is new and not yet verified on a host:
+its skills are checked by model-free tests (`make plugin-test`), and its live
+runs on Claude Code and Codex are pending. It is named `ledger` until the
+deprecated plugin leaves this repository, then takes the name `planar`.
 
 ## Getting started
 
@@ -64,9 +70,10 @@ writes, commit attribution, exports and the read-only snapshot reader.
 | `ledger/` | The Python CLI, store, Git hook, migration reader and tests |
 | `native/` | The standalone Zig CLI |
 | `migrations/` | The ledger's SQL migrations ([catalog](migrations/README.md)) |
+| `plugins/ledger/` | The [ledger plugin](plugins/ledger/README.md): orient, claim commits, track work items, hand work to another home, search history, all through the CLI |
 | `plugins/planar/` | The deprecated spec plugin; its namespace remains `planar` |
 | `plugins/conductor/` | The deprecated [conductor](plugins/conductor/README.md), which starts and follows Planar runs in host sessions through impulsor; Planar does not depend on it |
-| `evals/` | The evaluation workspace ([README](evals/README.md)) |
+| `evals/` | The evaluation workspace ([README](evals/README.md)); `evals/ledger/` holds the ledger plugin's model-free tests |
 
 The repository marketplace points to the plugins under `plugins/`; each has
 its own manifest name.
