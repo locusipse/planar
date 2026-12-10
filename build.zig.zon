@@ -1,0 +1,12 @@
+.{
+    .name = .planar,
+    .version = "0.1.0",
+    .fingerprint = 0xe51c0a9409bb916e,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        // A locusipse repository, pinned by the submodule commit
+        // (project-standards general/dependencies.md).
+        .etcli = .{ .path = "extern/etcli-zig" },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "native", "extern" },
+}

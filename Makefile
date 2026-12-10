@@ -65,7 +65,9 @@ SQLFLUFF ?= sqlfluff
 ZIG_VERSION := $(shell cat .zig-version)
 TARGET ?= native
 NATIVE_OUT = zig-out/$(TARGET)
-NATIVE_FLAGS = -target $(TARGET) -O ReleaseSafe -lc
+# build.zig builds the executable from the inputs generated below; etcli comes
+# from the extern/etcli-zig submodule (git submodule update --init).
+ZIG_BUILD = $(ZIG) build -Dtarget=$(TARGET) -Doptimize=ReleaseSafe -Dgenerated=$(NATIVE_OUT)
 .PHONY: native native-test check-zig
 check-zig:
 	@test "$$($(ZIG) version)" = "$(ZIG_VERSION)" || { echo 'Planar requires Zig $(ZIG_VERSION)' >&2; exit 1; }
@@ -73,16 +75,16 @@ native: check-zig $(NATIVE_OUT)/planar
 $(NATIVE_OUT)/sqlite3.c: native/vendor/sqlite3.c.gz
 	@mkdir -p $(@D)
 	gzip -dc $< > $@.tmp && mv $@.tmp $@
-$(NATIVE_OUT)/sqlite3.o: $(NATIVE_OUT)/sqlite3.c | check-zig
-	$(ZIG) cc -target $(TARGET) -O2 -DSQLITE_OMIT_LOAD_EXTENSION -c $< -o $@
 $(NATIVE_OUT)/migration_catalog.zig: ledger/migrations.py ledger/sqlx.sql ledger/fixtures/workspace_v1.sql migrations/ $(wildcard migrations/*.sql migrations/legacy/*.sql)
 	@mkdir -p $(@D)
 	python3 ledger/migrations.py > $@.tmp && mv $@.tmp $@
-$(NATIVE_OUT)/planar: $(NATIVE_OUT)/migration_catalog.zig $(wildcard native/*.zig native/*.sql native/*.tsv native/*.sh) $(NATIVE_OUT)/sqlite3.o | check-zig
-	$(ZIG) build-exe $(NATIVE_OUT)/sqlite3.o $(NATIVE_FLAGS) --dep migration_catalog -Mroot=native/main.zig -Mmigration_catalog=$(NATIVE_OUT)/migration_catalog.zig -femit-bin=$@.tmp && mv $@.tmp $@
+# Zig's own cache decides what to rebuild, so this always runs zig build.
+.PHONY: $(NATIVE_OUT)/planar
+$(NATIVE_OUT)/planar: $(NATIVE_OUT)/migration_catalog.zig $(NATIVE_OUT)/sqlite3.c | check-zig
+	$(ZIG_BUILD) --prefix $(NATIVE_OUT) --prefix-exe-dir .
 .PHONY: zig-lint sql-lint check-zig-latest
 zig-lint: check-zig
-	$(ZIG) fmt --check native
+	$(ZIG) fmt --check native build.zig build.zig.zon
 	$(ZLINT) --deny-warnings native
 sql-lint:
 	$(SQLFLUFF) lint migrations ledger/sqlx.sql native/export.sql native/packet.sql
@@ -90,6 +92,7 @@ sql-lint:
 check-zig-latest: check-zig
 	python3 native/check_zig_release.py
 native-test: native zig-lint sql-lint
+	$(ZIG_BUILD) test
 	python3 native/test_cli.py $(NATIVE_OUT)/planar
 
 .PHONY: sqlx-test
