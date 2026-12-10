@@ -34,8 +34,7 @@ and evaluation targets.
 - For a bug fix, commit a failing test first with a subject starting
   `Red test:`, then the fix.
 - The spec and conductor plugins are deprecated
-  ([ADR 0013](https://github.com/locusipse/products/blob/main/planar/adrs/planar-0013-deprecate-the-spec-and-conductor-plugins.md)):
-  add no feature to either.
+  (ADR 0013): add no feature to either.
 
 ## Reporting bugs
 
