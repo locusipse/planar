@@ -22,8 +22,7 @@ references are to Planar at `48fafb8`.
 ### TS-1: the build
 
 - **The submodule:** `.gitmodules` adds `extern/etcli-zig`, with URL
-  `../etcli-zig.git`, the relative form impulsor uses for
-  `extern/centurion-engine`. It pins the etcli commit of D-4: `4685df9` in
+  `../etcli-zig.git`, a relative form. It pins the etcli commit of D-4: `4685df9` in
   T-001.
 - **The package:** `build.zig.zon` at the root has
   `minimum_zig_version = "0.17.1"` (`.zig-version` stays) and one
