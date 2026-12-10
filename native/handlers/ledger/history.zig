@@ -13,7 +13,7 @@ pub const cmd: cli.Cmd = .{
     .flags = &.{
         .{ .long = "--item", .kind = .int, .value_name = "ID", .desc = "Only this work item and its events" },
         .{ .long = "--unattached", .kind = .bool, .default = .{ .bool = false }, .desc = "Only events attached to no work item" },
-        .{ .long = "--search", .kind = .string, .value_name = "TEXT", .desc = "Only records that contain TEXT, ignoring case and accents" },
+        .{ .long = "--search", .kind = .string, .value_name = "TEXT", .desc = "Only records that contain TEXT, ignoring case" },
     },
     .flag_groups = &.{
         .{ .name = "scope", .mode = .mutually_exclusive, .flags = &.{ "--item", "--unattached" } },
