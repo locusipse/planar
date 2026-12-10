@@ -496,6 +496,22 @@ class NativeLedger(unittest.TestCase):
         for flag in ("--holder", "--seconds"):
             self.assertIn(flag, claim.stdout)
 
+    def test_search_folds_case_not_accents(self):
+        """history --search folds case only, and its help says so (proposal 0004, P-59)."""
+        help_text = self.cli("history", "--help").stdout
+        search = next(line for line in help_text.splitlines() if "--search" in line)
+        self.assertIn("ignoring case", search)
+        self.assertNotIn("accent", search)
+        self.cli("new", "Item", "--next", "n")
+        self.cli("event", "migración del esquema", "--item", "1")
+        for program in (REFERENCE, BINARY):
+            def found(term):
+                out = json.loads(self.cli("--json", "history", "--search", term, program=program).stdout)
+                return [e["summary"] for e in out["events"]]
+            with self.subTest(program=program.name):
+                self.assertIn("migración del esquema", found("MIGRACIÓN"))
+                self.assertEqual(found("migracion"), [])
+
     def test_root_flags_after_the_verb(self):
         """Root flags are accepted after a work verb too (TEST-4 of specs/cli-on-etcli)."""
         self.cli("new", "One", "--next", "n")
