@@ -13,7 +13,7 @@ const version = "planar 0.1.0-native.6";
 /// Every leaf names its ledger with exactly one of `--directory` and
 /// `--database`. A group on the root is not checked for its leaves, so
 /// `leaf` adds this one to each.
-const ledger_group: cli.FlagGroup = .{ .name = "ledger", .mode = .required_exactly_one, .flags = &.{ "--directory", "--database" } };
+const ledger_group: cli.FlagGroup = .{ .name = "ledger", .mode = .required_exactly_one, .flags = &.{ "--ledger", "--directory", "--database" } };
 
 fn leaf(comptime cmd: cli.Cmd) cli.Cmd {
     var with = cmd;
@@ -27,6 +27,7 @@ pub const root: cli.Cmd = .{
     .name = "planar",
     .desc = "A work ledger: what is in flight, who holds it, and what happened",
     .flags = &.{
+        .{ .long = "--ledger", .kind = .path, .value_name = "PATH", .env = "PLANAR_LEDGER", .desc = "The ledger's directory or database file, whichever PATH is" },
         .{ .long = "--directory", .kind = .path, .value_name = "DIR", .desc = "The ledger's directory, holding ledger.db" },
         .{ .long = "--database", .kind = .path, .value_name = "FILE", .desc = "The ledger's database file" },
         .{ .long = "--json", .kind = .bool, .default = .{ .bool = false }, .desc = "Print results as JSON" },
@@ -119,18 +120,31 @@ fn run(ctx: *Context, argv: []const []const u8, stderr: *std.Io.Writer) !u8 {
     // SAFETY: parse fills detail before it returns an error, and it is read
     // only then.
     var detail: cli.Detail = undefined;
-    const result = cli.parse(root, argv, &detail) catch {
+    const result = cli.parse(root, cli.withEnv(root, argv, lookup), &detail) catch {
         try cli.formatError(detail, stderr);
         return 2;
     };
     switch (result) {
         .help => |path| try cli.writeHelp(root, path, ctx.out),
-        .match => |command| runCommand(ctx, command) catch |err| {
-            try stderr.print("error: planar: {s}\n", .{@errorName(err)});
-            return 1;
+        .match => |command| {
+            ctx.ledger = switch (command) {
+                inline else => |args| args.ledger,
+            };
+            runCommand(ctx, command) catch |err| {
+                try stderr.print("error: planar: {s}\n", .{@errorName(err)});
+                return 1;
+            };
         },
     }
     return 0;
+}
+
+/// The process environment, for `PLANAR_LEDGER`; unset in unit tests.
+var environ: ?*const std.process.Environ.Map = null;
+
+fn lookup(name: []const u8) ?[]const u8 {
+    const map = environ orelse return null;
+    return map.get(name);
 }
 
 extern fn umask(mode: std.posix.mode_t) std.posix.mode_t;
@@ -138,6 +152,7 @@ extern fn umask(mode: std.posix.mode_t) std.posix.mode_t;
 pub fn main(init: std.process.Init) !void {
     _ = umask(0o077);
     const a = init.arena.allocator();
+    environ = init.environ_map;
     var stdout_buf: [4096]u8 = undefined;
     var stderr_buf: [1024]u8 = undefined;
     var stdout_writer: std.Io.File.Writer = .initStreaming(.stdout(), init.io, &stdout_buf);

@@ -45,6 +45,13 @@ install -m 755 planar-aarch64-macos "$HOME/.local/bin/planar"
 "$HOME/.local/bin/planar" --directory ./work-ledger orient --offline
 ```
 
+Every command names its ledger with `--directory DIR`, `--database FILE` or
+`--ledger PATH` (a directory or a database file). `PLANAR_LEDGER` supplies
+`--ledger` when none of the three is given, so with
+`export PLANAR_LEDGER=./work-ledger` the last line above is
+`planar orient --offline`. The standalone binary reads it; the Python CLI
+does not.
+
 On Linux, use `planar-aarch64-linux-musl` as the source for `install`.
 The binary includes SQLite. Git capture requires Git. For a source build,
 run `git submodule update --init` once, then `make native`.
