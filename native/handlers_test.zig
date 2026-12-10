@@ -37,8 +37,17 @@ const Harness = struct {
     /// Run `planar --directory <ledger> --json <words>` and return what it
     /// printed, without the trailing newline.
     fn run(h: *Harness, ledger: []const u8, words: []const []const u8) ![]const u8 {
+        return h.runAs(ledger, &.{"--json"}, words);
+    }
+
+    /// Run `planar --directory <ledger> <words>` and return its text output.
+    fn text(h: *Harness, ledger: []const u8, words: []const []const u8) ![]const u8 {
+        return h.runAs(ledger, &.{}, words);
+    }
+
+    fn runAs(h: *Harness, ledger: []const u8, flags: []const []const u8, words: []const []const u8) ![]const u8 {
         const a = h.arena.allocator();
-        const argv = try std.mem.concat(a, []const u8, &.{ &.{ "planar", "--directory", try h.path(ledger), "--json" }, words });
+        const argv = try std.mem.concat(a, []const u8, &.{ &.{ "planar", "--directory", try h.path(ledger) }, flags, words });
         // SAFETY: parse fills detail before it returns an error.
         var detail: cli.Detail = undefined;
         const result = try cli.parse(main.root, argv, &detail);
@@ -159,4 +168,18 @@ test "hooks: setup-hooks refuses a database not named ledger.db" {
     var detail: cli.Detail = undefined;
     const result = try cli.parse(main.root, argv, &detail);
     try std.testing.expectError(error.NonstandardHookDatabase, main.runCommand(&h.ctx, result.match));
+}
+
+test "output: list and history print text through the context's writer" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.run("a", &.{ "new", "Ledger", "--next", "write", "--repo", "planar" });
+    const list = try h.text("a", &.{"list"});
+    try std.testing.expect(std.mem.startsWith(u8, list, "#1 [active] Ledger\n  Updated "));
+    try std.testing.expect(std.mem.endsWith(u8, list, "Next: write\n  Repository: planar"));
+    _ = try h.run("a", &.{ "event", "Reviewed", "--item", "1", "--actor", "claude" });
+    const history = try h.text("a", &.{ "history", "--item", "1" });
+    try std.testing.expect(std.mem.indexOf(u8, history, "Events\n") != null);
+    try std.testing.expect(std.mem.indexOf(u8, history, " claude #1 Reviewed") != null);
 }
