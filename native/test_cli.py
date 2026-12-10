@@ -516,11 +516,11 @@ class NativeLedger(unittest.TestCase):
         self.assertEqual(migrate.returncode, 0)
         for name in ("up", "down"):
             self.assertIn(name, migrate.stdout)
-        for args in ((), ("migrate",)):
+        for args, where in (((), "planar"), (("migrate",), "migrate")):
             with self.subTest(args=args):
                 result = self.cli(*args, check=False)
                 self.assertEqual(result.returncode, 2)
-                self.assertTrue(result.stderr.startswith("error: unknown subcommand"))
+                self.assertEqual(result.stderr, f"error: missing subcommand [in: {where}]\n")
 
     def test_empty_positionals(self):
         """An empty title or summary is a usage error and changes nothing (TEST-6, O-1 of specs/cli-on-etcli)."""
