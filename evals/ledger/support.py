@@ -15,7 +15,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / os.environ.get("LEDGER_PLUGIN_DIR", "plugins/ledger")
-FENCE = re.compile(r"^```(\S*)[ \t]*(.*)$")
+FENCE = re.compile(r"^[ \t]*```(\S*)[ \t]*(.*)$")
 PLACEHOLDER = re.compile(r"<([A-Z][A-Z_]*)>")
 
 
@@ -39,7 +39,7 @@ def fenced_blocks(path: Path) -> list[tuple[str, str, list[str]]]:
         match = FENCE.match(line)
         if current is None and match:
             current = (match.group(1), match.group(2), [])
-        elif current is not None and line.startswith("```"):
+        elif current is not None and line.lstrip().startswith("```"):
             blocks.append(current)
             current = None
         elif current is not None:
