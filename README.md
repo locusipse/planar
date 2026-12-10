@@ -14,10 +14,10 @@ for macOS on Apple silicon and Linux on ARM64; other hosts build it from
 source. The Python CLI in `ledger/` and the standalone CLI read and write the
 same ledger, import and restore workspace exports, and hand authority over
 between ledger homes. The spec and conductor plugins are deprecated
-([ADR 0013](docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)):
+([ADR 0013](https://github.com/locusipse/products/blob/main/planar/adrs/planar-0013-deprecate-the-spec-and-conductor-plugins.md)):
 they serve only projects already under way and get no new features. What has
 been verified for them on Claude Code and Codex, and what is pending, is in
-the spec's [Status](docs/spec.md#status).
+the spec's [Status](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#status).
 
 ## Getting started
 
@@ -44,7 +44,7 @@ install -m 755 planar-aarch64-macos "$HOME/.local/bin/planar"
 On Linux, use `planar-aarch64-linux-musl` as the source for `install`.
 The binary includes SQLite. Git capture requires Git. For a source build,
 run `git submodule update --init` once, then `make native`; see the
-[standalone CLI](docs/spec.md#standalone-executable).
+[standalone CLI](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#standalone-executable).
 
 The Python CLI is also available from this checkout with Python 3.12 or newer:
 
@@ -54,7 +54,7 @@ ledger/planar --directory ./work-ledger history --search handoff
 ```
 
 Choose a private directory outside a tracked working tree. A new ledger can
-also start empty. See the [local CLI](docs/spec.md#local-work-ledger) for
+also start empty. See the [local CLI](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#local-work-ledger) for
 writes, commit attribution, exports and the read-only snapshot reader.
 
 ## Repository layout
@@ -75,10 +75,10 @@ its own manifest name.
 
 | Document | What it covers |
 |---|---|
-| [Spec](docs/spec.md) | What the ledger and the deprecated plugins do, and what has been verified |
-| [Architecture](docs/architecture.md) | How Planar is put together |
-| [Decisions](docs/adr/README.md) | Why choices were made |
-| [Methodology](docs/methodology.md) | How work is done with the deprecated spec plugin |
+| [Spec](https://github.com/locusipse/products/blob/main/planar/specs/spec.md) | What the ledger and the deprecated plugins do, and what has been verified |
+| [Architecture](https://github.com/locusipse/products/blob/main/planar/architecture/architecture.md) | How Planar is put together |
+| [Decisions](https://github.com/locusipse/products/blob/main/planar/adrs/README.md) | Why choices were made |
+| [Methodology](https://github.com/locusipse/products/blob/main/planar/specs/methodology.md) | How work is done with the deprecated spec plugin |
 | [Development commands](docs/guides/development.md) | Ledger tests and the evaluation targets |
 | [Installing the deprecated plugins](docs/guides/plugin-installation.md) | Marketplace and local-checkout installation for projects already under way |
 | [Evaluations](docs/evals/README.md) | The harness, cases and measurements |

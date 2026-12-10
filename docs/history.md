@@ -5,7 +5,7 @@
 Planar began as a local command-line tool backed by a single SQLite database.
 It is archived read-only (see [Acknowledgement](#acknowledgement)), and why
 the spec plugin has no engine is recorded in
-[ADR 0001](adr/0001-no-engine-markdown-is-the-source-of-truth.md).
+[ADR 0001](https://github.com/locusipse/products/blob/main/planar/adrs/planar-0001-no-engine-markdown-is-the-source-of-truth.md).
 
 ## Acknowledgement
 

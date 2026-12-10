@@ -9,7 +9,7 @@ tracks work across sessions and ledger homes. Run `make ledger-test` after
 changing the ledger. The same repository still ships the spec skills for
 Claude Code and Codex under the `planar` plugin name and the conductor plugin
 under `plugins/conductor/`. Both are deprecated
-([ADR 0013](docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)):
+([ADR 0013](https://github.com/locusipse/products/blob/main/planar/adrs/planar-0013-deprecate-the-spec-and-conductor-plugins.md)):
 Planar drives no spec and no orchestration. New specs are written with
 [Forma](https://github.com/locusipse/forma), and loops run in Centurion.
 
@@ -24,19 +24,20 @@ Find the area you're touching and read that source of truth first.
 
 | If the work is about… | Read first |
 |---|---|
-| Standalone executable and toolchain | [Native CLI](docs/spec.md#standalone-executable), [Zig standards](https://github.com/locusipse/project-standards/blob/main/zig/README.md). Run `make native-test ledger-test` (including SQLFluff, Zig fmt and ZLint); `make check-zig-latest` checks the release pin online. |
+| Standalone executable and toolchain | [Native CLI](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#standalone-executable), [Zig standards](https://github.com/locusipse/project-standards/blob/main/zig/README.md). Run `make native-test ledger-test` (including SQLFluff, Zig fmt and ZLint); `make check-zig-latest` checks the release pin online. |
 | A verb of the native CLI: its flags, arguments and handler | `native/handlers/<domain>/<verb>.zig`, grouped in [native/handlers.zig](native/handlers.zig) and called from `runCommand` in [native/main.zig](native/main.zig); the [Zig CLI standard](https://github.com/locusipse/project-standards/blob/main/zig/docs/cli.md). Run `make native-test`. |
 | The etcli submodule and its pin | `extern/etcli-zig` ([etcli-zig](https://github.com/locusipse/etcli-zig)); the rule for `extern/` in [project-standards dependencies](https://github.com/locusipse/project-standards/blob/main/general/dependencies.md). Never edit it here; move the pin in its own change. |
 | Why and how the standalone CLI moved onto etcli-zig (done; etcli pinned at a release tag, now `v0.3.1`) | [specs/cli-on-etcli/v1/](specs/cli-on-etcli/v1/prd.md), a Forma Baseline spec: requirements, design, layout, checks and tasks. |
 | SQL schema changes | [Migration catalog](migrations/README.md), [shared SQL standard](https://github.com/locusipse/project-standards/blob/main/general/sql-migrations.md). Run `make sqlx-test` for cross-client apply/revert. The historical workspace DDL in `ledger/fixtures/workspace_v1.sql` identifies original v1 databases during native upgrades. |
-| Local work ledger, migration and command contracts | [Local CLI](docs/spec.md#local-work-ledger). Run `python3 -m unittest discover -s ledger`. |
-| Ledger authority transfer and packet replay | [Handoff contract](docs/spec.md#moving-authority-between-homes), [native implementation](native/transfer.zig). Run `make native-test ledger-test`. |
-| Commit capture and hook setup | [Commit capture](docs/spec.md#commit-capture) |
+| Local work ledger, migration and command contracts | [Local CLI](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#local-work-ledger). Run `python3 -m unittest discover -s ledger`. |
+| Ledger authority transfer and packet replay | [Handoff contract](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#moving-authority-between-homes), [native implementation](native/transfer.zig). Run `make native-test ledger-test`. |
+| Commit capture and hook setup | [Commit capture](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#commit-capture) |
 | Workspace export reader, import, restore and history queries | [Native snapshot loader](native/snapshot.zig), [ledger/snapshot.py](ledger/snapshot.py). Verify with `python3 -m unittest discover -s ledger`. |
-| What the deprecated spec plugin does: commands, the method, roles, hosts, status | [docs/spec.md](docs/spec.md) |
-| How work is done with the deprecated spec plugin: specs, tasks, gates, the loop, stops, amendments, its gap log | [docs/methodology.md](docs/methodology.md) (linked from the spec) |
-| How the deprecated plugins are put together | [docs/architecture.md](docs/architecture.md) |
-| Why a build choice was made | [docs/adr/README.md](docs/adr/README.md) |
+| What the deprecated spec plugin does: commands, the method, roles, hosts, status | [planar/specs/spec.md](https://github.com/locusipse/products/blob/main/planar/specs/spec.md) in products |
+| How work is done with the deprecated spec plugin: specs, tasks, gates, the loop, stops, amendments, its gap log | [planar/specs/methodology.md](https://github.com/locusipse/products/blob/main/planar/specs/methodology.md) in products (linked from the spec) |
+| How the deprecated plugins are put together | [planar/architecture/](https://github.com/locusipse/products/tree/main/planar/architecture) in products |
+| Why a build choice was made | [planar/adrs/](https://github.com/locusipse/products/blob/main/planar/adrs/README.md) in products |
+| How Planar is tested and verified | [planar/verification/](https://github.com/locusipse/products/tree/main/planar/verification) in products |
 | Why Planar exists, for whom, in what order | [Planar PRD](https://github.com/locusipse/products/blob/main/planar/prd.md) |
 | Spec shapes, which replace the spec plugin | [Forma PRD](https://github.com/locusipse/products/blob/main/forma/prd.md) |
 | The task lifecycle, loop, escalation, amendments, packets | `plugins/planar/references/` ([lifecycle](plugins/planar/references/lifecycle.md), [loop](plugins/planar/references/loop.md), [escalation](plugins/planar/references/escalation.md), [amendments](plugins/planar/references/amendments.md), [packets](plugins/planar/references/packets.md)) |
@@ -45,7 +46,7 @@ Find the area you're touching and read that source of truth first.
 | Evals: the harness, cases, measurements, gates | [docs/evals/README.md](docs/evals/README.md), then [evals/README.md](evals/README.md) |
 | Python in `ledger/` and `evals/` | [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python) |
 | Formal models (TLA+) of routing, spec gates, task lifecycle | [docs/formal/README.md](docs/formal/README.md) |
-| Planar's working spec set, whose IDs the references cite | `~/.planar/projects/planar/`, outside the repository ([spec](docs/spec.md#where-the-working-specs-live)) |
+| Planar's working spec set, whose IDs the references cite | `~/.planar/projects/planar/`, outside the repository ([spec](https://github.com/locusipse/products/blob/main/planar/specs/spec.md#where-the-working-specs-live)) |
 | Git, commits, PRs | [project-standards/general/git.md](https://github.com/locusipse/project-standards/tree/main/general) and [Commits](#commits) below |
 | Installing the deprecated plugins; ledger and evaluation development commands | [docs/guides/plugin-installation.md](docs/guides/plugin-installation.md), [docs/guides/development.md](docs/guides/development.md) |
 | The original Planar and its archive | [docs/history.md](docs/history.md) |
@@ -67,7 +68,7 @@ repository. How it works: [the inbox pattern](https://github.com/locusipse/proje
 - `native/` is the Zig executable: `main.zig` (the command tree and running
   it), `handlers/<domain>/` (one file per verb), `context.zig`,
   `session.zig`, `output.zig`, and the domain code. `build.zig` and
-  `build.zig.zon` build it ([architecture](docs/architecture.md)).
+  `build.zig.zon` build it ([architecture](https://github.com/locusipse/products/blob/main/planar/architecture/architecture.md)).
 - `extern/etcli-zig` is a git submodule: etcli, the argument parser. Run
   `git submodule update --init` once after cloning, before `make native`.
   `extern/` holds only locusipse repositories, pinned by the submodule; never
@@ -86,9 +87,9 @@ repository. How it works: [the inbox pattern](https://github.com/locusipse/proje
 
 - Keep the spec plugin engine-free. If a task seems to need an engine, a database or a
   compiled format, record the gap and the evidence for it instead of building
-  one ([ADR 0001](docs/adr/0001-no-engine-markdown-is-the-source-of-truth.md)).
+  one ([ADR 0001](https://github.com/locusipse/products/blob/main/planar/adrs/planar-0001-no-engine-markdown-is-the-source-of-truth.md)).
 - The `planar` and `conductor` plugins are deprecated
-  ([ADR 0013](docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)).
+  ([ADR 0013](https://github.com/locusipse/products/blob/main/planar/adrs/planar-0013-deprecate-the-spec-and-conductor-plugins.md)).
   Add no skill, agent, profile, loop or feature to either; fix one only when
   a project already under way needs it. Don't start a new project or run
   with them: new specs are written with Forma, and loops run in Centurion.
@@ -114,10 +115,15 @@ repository; change the guide when a rule here changes.
 The rules are in [project-standards/general/documentation.md](https://github.com/locusipse/project-standards/blob/main/general/documentation.md).
 This repository adds:
 
-- [docs/spec.md](docs/spec.md), [docs/architecture.md](docs/architecture.md)
-  and [docs/methodology.md](docs/methodology.md) describe the system as it
-  is. A change to how Planar works updates them in the same change.
-- A build decision gets an ADR in [docs/adr/](docs/adr/README.md).
+- Planar's spec, architecture and ADRs live in products, in
+  [planar/](https://github.com/locusipse/products/tree/main/planar/): the [spec](https://github.com/locusipse/products/blob/main/planar/specs/spec.md),
+  [methodology](https://github.com/locusipse/products/blob/main/planar/specs/methodology.md),
+  [architecture](https://github.com/locusipse/products/blob/main/planar/architecture/architecture.md) and [ADRs](https://github.com/locusipse/products/blob/main/planar/adrs/README.md).
+  They moved there in change P-53 (2026-12-10); this repository keeps none of
+  its own. A change to how Planar works updates them in products, as its own
+  pull request with the same change ID
+  ([changes](https://github.com/locusipse/project-standards/blob/main/general/changes.md)).
+- A build decision gets an ADR in [planar/adrs/](https://github.com/locusipse/products/blob/main/planar/adrs/README.md).
 - Update affected documentation in the same change as behavior, interfaces,
   commands, configuration, or test coverage. For eval changes, check
   [docs/evals/](docs/evals/README.md) when a case, launch path, verifier,
