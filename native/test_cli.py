@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -511,6 +512,50 @@ class NativeLedger(unittest.TestCase):
             with self.subTest(program=program.name):
                 self.assertIn("migración del esquema", found("MIGRACIÓN"))
                 self.assertEqual(found("migracion"), [])
+
+    def bare(self, *args, ledger=None):
+        """Run the binary with no ledger flag, PLANAR_LEDGER set to `ledger` or unset."""
+        env = {k: v for k, v in os.environ.items() if k != "PLANAR_LEDGER"}
+        if ledger is not None:
+            env["PLANAR_LEDGER"] = str(ledger)
+        return subprocess.run([BINARY, *args], capture_output=True, text=True, env=env)
+
+    def test_ledger_from_the_environment(self):
+        """--ledger and PLANAR_LEDGER name a directory or a file; a flag wins (proposal 0005, P-61)."""
+        self.cli("new", "Here", "--next", "n")
+        database = self.directory / "ledger.db"
+        for ledger in (self.directory, database):
+            with self.subTest(ledger=ledger.name):
+                result = self.bare("--json", "list", ledger=ledger)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual([i["title"] for i in json.loads(result.stdout)["work_items"]], ["Here"])
+                flag = self.bare("--json", "list", "--ledger", str(ledger))
+                self.assertEqual(flag.returncode, 0, flag.stderr)
+                self.assertEqual([i["title"] for i in json.loads(flag.stdout)["work_items"]], ["Here"])
+        other = self.root / "other"
+        made = self.bare("new", "There", "--next", "n", "--directory", str(other), ledger=self.directory)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.assertEqual([i["title"] for i in json.loads(self.cli("--json", "list").stdout)["work_items"]], ["Here"])
+        self.assertTrue((other / "ledger.db").exists())
+        both = self.bare("list", "--ledger", str(self.directory), "--directory", str(other))
+        self.assertEqual(both.returncode, 2)
+
+    def test_ledger_missing_or_not_found(self):
+        """No ledger is a usage error; a --ledger path that does not exist is refused (P-61)."""
+        none = self.bare("list")
+        self.assertEqual(none.returncode, 2)
+        self.assertEqual(len(none.stderr.splitlines()), 1)
+        self.assertTrue(none.stderr.startswith("error:"))
+        missing = self.bare("list", ledger=self.root / "nowhere")
+        self.assertEqual((missing.returncode, missing.stderr), (1, "error: planar: LedgerNotFound\n"))
+        self.assertFalse((self.root / "nowhere").exists())
+
+    def test_ledger_variable_keeps_help(self):
+        """With PLANAR_LEDGER set, bare planar prints help, and help names the variable (P-61)."""
+        bare = self.bare(ledger=self.directory)
+        self.assertEqual(bare.returncode, 0, bare.stderr)
+        self.assertIn("orient", bare.stdout)
+        self.assertIn("PLANAR_LEDGER", self.bare("orient", "--help").stdout)
 
     def test_root_flags_after_the_verb(self):
         """Root flags are accepted after a work verb too (TEST-4 of specs/cli-on-etcli)."""

@@ -25,10 +25,26 @@ pub const Paths = struct {
     standard: bool,
 };
 
-/// Resolve the ledger named by `--directory` or `--database`, exactly one of
-/// which is set, against the current directory.
-pub fn paths(ctx: Context, directory: ?[]const u8, database: ?[]const u8) !Paths {
+/// Resolve the ledger named by `--directory`, `--database` or `--ledger`
+/// (`ctx.ledger`), exactly one of which is set, against the current
+/// directory. `--ledger` is a directory or a database file, whichever exists;
+/// a path that is neither is `LedgerNotFound`.
+pub fn paths(ctx: Context, directory_flag: ?[]const u8, database_flag: ?[]const u8) !Paths {
     const a = ctx.c.a;
+    var directory = directory_flag;
+    var database = database_flag;
+    if (directory == null and database == null) {
+        const ledger = ctx.ledger orelse return error.Usage;
+        const stat = Dir.cwd().statFile(ctx.c.io, ledger, .{}) catch |err| switch (err) {
+            error.FileNotFound => return error.LedgerNotFound,
+            else => return err,
+        };
+        switch (stat.kind) {
+            .directory => directory = ledger,
+            .file => database = ledger,
+            else => return error.LedgerNotFound,
+        }
+    }
     const requested = if (directory) |dir| try std.fs.path.resolve(a, &.{ ctx.cwd, dir, "ledger.db" }) else try std.fs.path.resolve(a, &.{ ctx.cwd, database.? });
     const file = try canonical(ctx.c, requested);
     const parent = std.fs.path.dirname(file) orelse return error.Usage;

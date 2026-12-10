@@ -1,6 +1,6 @@
 {
   "name": "ledger",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Work ledger skills over the Planar CLI: orient, claim commits, track work items, hand work to another home, search history.",
   "author": {
     "name": "locusipse"

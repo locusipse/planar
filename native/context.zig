@@ -9,6 +9,9 @@ pub const Context = struct {
     c: capture.Context,
     out: *std.Io.Writer,
     cwd: []const u8,
+    /// `--ledger` or `PLANAR_LEDGER`, when the command line names the ledger
+    /// that way; `session.paths` resolves it.
+    ledger: ?[]const u8 = null,
 
     pub fn init(io: std.Io, a: std.mem.Allocator, out: *std.Io.Writer) !Context {
         return .{
