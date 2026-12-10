@@ -1,9 +1,25 @@
 # Planar
 
 Planar is the ledger of in-flight work. It records who holds each piece of
-work and the context another person or agent needs to pick it up.
+work and the context another person or agent needs to pick it up. It ships a
+standalone command-line program, a Python command-line program over the same
+SQLite database, and a Git hook that captures commits. The repository also
+holds two deprecated plugins, the spec plugin and the conductor.
 
-## Install the standalone CLI
+## Status
+
+Status (2026-12-09): the standalone CLI is published as release
+[0.1.0-native.6](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.6)
+for macOS on Apple silicon and Linux on ARM64; other hosts build it from
+source. The Python CLI in `ledger/` and the standalone CLI read and write the
+same ledger, import and restore workspace exports, and hand authority over
+between ledger homes. The spec and conductor plugins are deprecated
+([ADR 0013](docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)):
+they serve only projects already under way and get no new features. What has
+been verified for them on Claude Code and Codex, and what is pending, is in
+the spec's [Status](docs/spec.md#status).
+
+## Getting started
 
 Download the executable for your host and `SHA256SUMS` from the
 [0.1.0-native.6 release](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.6).
@@ -41,117 +57,36 @@ Choose a private directory outside a tracked working tree. A new ledger can
 also start empty. See the [local CLI](docs/spec.md#local-work-ledger) for
 writes, commit attribution, exports and the read-only snapshot reader.
 
-This repository still ships the spec-writing plugin for Claude Code and
-Codex under the name `planar`, and the conductor plugin. Both are deprecated
-([ADR 0013](docs/adr/0013-deprecate-the-spec-and-conductor-plugins.md)):
-they serve only projects already under way. Write new specs with
-[Forma](https://github.com/locusipse/forma); loops run in Centurion. The
-installation instructions below apply to the deprecated plugin.
-
-## What Planar was
-
-Planar began as a local command-line tool backed by a single SQLite database.
-It is archived read-only (see [Acknowledgement](#acknowledgement)), and why
-the spec plugin has no engine is recorded in
-[ADR 0001](docs/adr/0001-no-engine-markdown-is-the-source-of-truth.md).
-
-## How the deprecated plugin works
-
-The plugin stores specs as files and runs inside the host:
-
-- Markdown specs are the source of truth;
-- skills and agents carry the workflow;
-- the same plugin package carries host instructions for Claude Code and Codex.
-
-Where an engine would clearly have helped, that gap is recorded rather than
-patched over, so that any future tooling has to show it is needed first.
-
-What the plugin does, its commands, the method and its review roles are in the
-[spec](docs/spec.md).
-
 ## Repository layout
 
-The installable plugin lives in [`plugins/planar/`](plugins/planar/). Its
-manifest, skills, agents, profiles and references are scoped to that directory.
-The repository marketplace points to it, and its namespace remains `planar`.
-Other plugins can live alongside it under `plugins/`, each with its own
-manifest name. The [conductor](plugins/conductor/README.md) starts and follows
-Planar runs in host sessions through impulsor. Planar does not depend
-on it.
+| Path | Holds |
+|---|---|
+| `ledger/` | The Python CLI, store, Git hook, migration reader and tests |
+| `native/` | The standalone Zig CLI |
+| `migrations/` | The ledger's SQL migrations ([catalog](migrations/README.md)) |
+| `plugins/planar/` | The deprecated spec plugin; its namespace remains `planar` |
+| `plugins/conductor/` | The deprecated [conductor](plugins/conductor/README.md), which starts and follows Planar runs in host sessions through impulsor; Planar does not depend on it |
+| `evals/` | The evaluation workspace ([README](evals/README.md)) |
 
-## Installation and status
+The repository marketplace points to the plugins under `plugins/`; each has
+its own manifest name.
 
-To install from the repository marketplace in Claude Code, add the marketplace
-and install its plugin:
+## Documentation
 
-```sh
-claude plugin marketplace add rdrsss/planar
-claude plugin install planar@planar
-```
+| Document | What it covers |
+|---|---|
+| [Spec](docs/spec.md) | What the ledger and the deprecated plugins do, and what has been verified |
+| [Architecture](docs/architecture.md) | How Planar is put together |
+| [Decisions](docs/adr/README.md) | Why choices were made |
+| [Methodology](docs/methodology.md) | How work is done with the deprecated spec plugin |
+| [Development commands](docs/guides/development.md) | Ledger tests and the evaluation targets |
+| [Installing the deprecated plugins](docs/guides/plugin-installation.md) | Marketplace and local-checkout installation for projects already under way |
+| [Evaluations](docs/evals/README.md) | The harness, cases and measurements |
+| [Formal models](docs/formal/README.md) | TLA+ models of routing, spec gates and the task lifecycle |
+| [History](docs/history.md) | The original Planar and its archive |
+| [Changelog](CHANGELOG.md) | What changed in each release |
+| [Contributing](CONTRIBUTING.md) | How to contribute |
 
-For a local checkout, `make install-claude` adds this checkout as the
-marketplace and installs its plugin; `make uninstall-claude` removes the plugin
-while retaining its data. `make install-codex` and `make uninstall-codex` do
-the same for Codex. These targets change the selected host's user configuration;
-they leave the marketplace registered on uninstall. Run `make help` for the
-no-model evaluation commands. A marketplace with the same name may already be
-registered to another source; resolve that in the host CLI before installation.
+## License
 
-Restart Claude Code to load it. For local development, run
-`claude --plugin-dir ./plugins/planar` from the repository root.
-
-What has been verified on Claude Code and on Codex, and what is still
-pending, is in the spec's [Status](docs/spec.md#status). See the
-[spec](docs/spec.md), [architecture](docs/architecture.md) and
-[methodology](docs/methodology.md) for what Planar does, how it is put
-together and how work is done with it.
-
-## Development
-
-Run `make ledger-test` for the work ledger and Git hook integration.
-
-Run commands from the repository root or the worktree containing the Makefile.
-`make` defaults to `make help`. For local installation or removal, use
-`make install HOST=codex` or `make uninstall HOST=claude` (the generic targets
-require `HOST=codex` or `HOST=claude`). The explicit `install-codex`,
-`uninstall-codex`, `install-claude` and `uninstall-claude` targets are also
-available; see the installation notes above before changing a host configuration.
-
-`make evals-setup` installs the locked dependencies with uv. `make evals-test`
-and `make evals` run model-free tests, including the registered no-fault
-clean-work-review case. Its synthetic controls do not establish a live pass.
-`make evals-plan` preflights the default `fresh-interrupted-review` case; set `EVALS_PROJECT_DIR` to the selected Planar
-project directory and set `CASE` to select another supported case.
-Preflight refuses a mismatched historical frozen candidate; it does not
-refreeze or approve it.
-
-A live `make evals-run` requires explicit authorization and an existing matching
-independent review gate, supplied through `AUTH_FILE` and `REVIEW_FILE`, and the
-selected `EVALS_PROJECT_DIR`. The independent review is held by the
-`gate-reviewer` role (or, until the role is loaded, by the independent reviewer
-that [the evaluation workspace](evals/README.md) describes); `REVIEW_FILE` stays
-the launcher's one-use review file, which the gate reviewer's report does not
-write or replace. New jobs and consumed-review records default to
-that project’s `scratch/scratch-evals`; set `EVALS_OUTPUT_ROOT` to choose an
-explicit owned output root. Place the review file under the
-selected project's `reviews/` directory and use the original output root for
-manual recovery. See the [evaluation guide](docs/evals/README.md) for the harness,
-case coverage and measurement definitions, and the
-[evaluation workspace](evals/README.md) and [Planar evaluation notes](evals/planar/README.md)
-for gate preparation, recovery and diagnostic limits. These diagnostics do not
-establish full acceptance.
-
-Experimental schema-2 comparisons use the separate
-[experiment CLI](evals/planar/README.md#experimental-schema-2-execution), with
-image preparation, exact reservations and independent one-use gates. A bounded
-live Codex comparison passed two trials per package variant. The experiment CLI
-owns this workflow, including reconciliation and reporting.
-
-## Acknowledgement
-
-The original Planar, with its full history, source, design documents and
-specifications, is preserved read-only at
-[rdrsss/planar-archive](https://github.com/rdrsss/planar-archive). Much of
-what is here was learned there. Its
-[acknowledgements](https://github.com/rdrsss/planar-archive#acknowledgements)
-thank the people who shaped it.
+MIT; see [LICENSE](LICENSE).

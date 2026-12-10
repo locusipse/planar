@@ -1,0 +1,43 @@
+# Changelog
+
+What changed in each release of Planar, newest first.
+
+## Unreleased
+
+- Deprecate the spec and conductor plugins (ADR 0013) (#32).
+- Add module comments to the native Zig files (#31).
+- Run the ledger workflow by hand only (#30).
+- Name the managed worktree's branch from `worktree_branch` (#29).
+- Document installation of the published standalone ledger (#28).
+
+## v0.1.0-native.6 (2026-12-08)
+
+The first tagged release: the standalone ledger CLI for macOS and Linux on
+ARM64.
+
+- Standalone CLI: build a standalone Zig CLI for local work ledger
+  operations (#24); upgrade original workspace databases (#25); import
+  snapshots and restore home backups (#26); transfer and accept authority
+  (#27).
+- Ledger: read workspace exports for orientation and historical lookup (#10);
+  persist commit receipts before Git exits (#11); migrate workspace history
+  and track local work through one CLI (#12); fence concurrent work claims
+  and traverse dependencies (#13); transfer authority explicitly between
+  independent ledger homes (#14); adopt existing workspace databases
+  transactionally (#15); accept commit receipts from existing hook managers
+  (#16); preserve same-second commit observation order (#17); track parts of
+  work independently across ledger homes (#19); validate imported history
+  and preserve literal search semantics (#20); recognize existing ledger
+  databases before schema changes (#21).
+- Spec plugin: compare spec check evidence through pipes, without temporary
+  files or `rm` (#1); confirm a hand-off only by a statement that the
+  previous driver stopped (#2). The plugin's skills, agents, profiles,
+  references and the conductor plugin were added before these pull requests.
+- Documentation: name Centurion, the spec bundle contract and the conductor
+  (#3); rename planar-impulsor to impulsor (#4); link the repositories at
+  their address in locusipse (#5); link the Python and plugin standards
+  (#6); name the owning product and its inbox (#7); add the spec's anchor and
+  the decision records (#8); document the Planar and Forma split (#9);
+  document the shipped ledger and its verification commands (#18); preserve
+  the architecture anchor cited by accepted ADRs (#22); point spec authors to
+  standalone Forma (#23).
