@@ -14,7 +14,7 @@ TEST-C1 to TEST-C3.
 | T-001 | — | PRD-R6; TS-1; D-1, D-2, D-4 | LAY-1, LAY-2, LAY-3, LAY-4, LAY-5, LAY-6 | TEST-10, TEST-7 |
 | T-002 | — | PRD-R2; TS-8 | LAY-20 | TEST-2 (exit codes and the handler-error line only), TEST-7 |
 | T-003 | T-002 | PRD-R2, PRD-R4; TS-4, TS-5 | LAY-7, LAY-8, LAY-9, LAY-10 | TEST-7 |
-| T-004 | T-001, T-003, P-2 | PRD-R1 to PRD-R5, PRD-R7; TS-2, TS-3, TS-4, TS-6, TS-7, TS-8 | LAY-2, LAY-7, LAY-11 to LAY-17, LAY-19, LAY-20 | TEST-1, TEST-2, TEST-3, TEST-4, TEST-5, TEST-6, TEST-7, TEST-8 |
+| T-004 | T-001, T-003, P-2 | PRD-R1 to PRD-R5, PRD-R7; TS-2, TS-3, TS-4, TS-6, TS-7, TS-8 | LAY-7, LAY-11 to LAY-17, LAY-19, LAY-20 | TEST-1, TEST-2, TEST-3, TEST-4, TEST-5, TEST-6, TEST-7, TEST-8 |
 | T-005 | T-004 | PRD-R4, PRD-R7; TS-8 | LAY-3, LAY-18 | TEST-9 |
 | T-006 | T-005 | PRD-R8; TS-9 | LAY-21 | TEST-11 |
 | T-007 | T-006, P-3 | PRD-R9; TS-10 | LAY-2 | TEST-12 |
@@ -22,7 +22,7 @@ TEST-C1 to TEST-C3.
 ### What each task does
 
 - **T-001: the build.**
-  - Add the submodule at `v0.2.0`, `build.zig` and `build.zig.zon`.
+  - Add the submodule at `4685df9` (D-4), `build.zig` and `build.zig.zon`.
   - Switch the Makefile's `native` to `zig build`, and check out submodules
     in the workflow.
   - `native/main.zig` still parses by hand: only the build changes.
@@ -36,14 +36,12 @@ TEST-C1 to TEST-C3.
   `run()`. Parsing and dispatch are unchanged; every test passes as
   before. This makes T-004's diff the parsing change alone.
 - **T-004: the tree and the handlers.**
-  - Move the submodule to the P-2 commit, the merge of etcli-zig#20.
   - Write `handlers/` and `handlers.zig`, each handler file with its parse
     test, and rewrite `main.zig` (TS-2, TS-3, TS-4).
   - Delete `usage`, `Options` and `work.parse` (TS-6), and replace
     today's `run()` with the `run` of TS-3.
   - In `test_cli.py`, add TEST-3 to TEST-6 and the one-line stderr of
     TEST-2.
-  - TEST-6 depends on O-1.
 - **T-005: run tests.** Add `handlers_test.zig` to `zig build test`
   (TS-8).
 - **T-006: documentation.** The docs of TS-9; register this spec in the
@@ -75,7 +73,7 @@ merged.
 |---|---|---|
 | `native/main.zig` | T-003, T-004 | T-003 first. |
 | `native/test_cli.py` | T-002, T-004 | T-002 first. |
-| `extern/etcli-zig` | T-001, T-004, T-007 | In that order. |
+| `extern/etcli-zig` | T-001, T-007 | In that order. |
 | `build.zig` | T-001, T-005 | T-001 first. |
 | `AGENTS.md`, `docs/` | T-006 | Only T-006. |
 
@@ -117,8 +115,7 @@ Checked by script over the five documents:
 
 ### Open at review
 
-- **O-1:** empty positionals. Decided by the owner before T-004.
-- **A-1:** the pin sequence: etcli's `main` until v0.3.0 is tagged.
-  Confirm at review. A-2 is withdrawn.
+- **O-1** and **A-1** were accepted by the owner on 2026-12-09. A-2 is
+  withdrawn.
 - **P-1 and P-2 are separate work** in project-standards and etcli-zig.
   This spec lists them but doesn't specify them.

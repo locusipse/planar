@@ -28,8 +28,9 @@
     ([etcli-zig#20](https://github.com/locusipse/etcli-zig/pull/20)). This
     replaces an earlier choice to add context support to etcli
     (etcli-zig#19, closed).
-  - Planar pins etcli v0.2.0's line now and moves to v0.3.0 once it is
-    tagged.
+  - Planar pins etcli's `main` until v0.3.0 is tagged after the move,
+    then the tag (A-1, accepted). Empty positionals failing with exit 2 is
+    accepted (O-1).
   - The handler-file layout in [STD] is confirmed as written.
 - **[CODE]** Planar at `48fafb8`: `native/main.zig` (262 lines),
   `native/work.zig` (273 lines), `native/test_cli.py`, `Makefile`,
@@ -62,16 +63,15 @@ etcli-zig v0.3.0 tag waits until this move is done [OWN].
 | D-1 | etcli-zig is a git submodule at `extern/etcli-zig`, pinned by the submodule commit. SQLite stays vendored under `native/vendor/`. | [OWN] |
 | D-2 | A root `build.zig` and `build.zig.zon` build the executable. The Makefile drives them; `make native`, `make native TARGET=…` and `make native-test` keep their names and output paths. | [OWN] |
 | D-3 | `main.zig` parses with `cli.parse` and calls each handler file's `run(ctx, args)` through an exhaustive switch, with a context `main` builds. Help is printed with `cli.writeHelp` (P-2) and parse errors with `cli.formatError`. No `cli.run`, no `cli.handler`, no file-scope context variable. | [OWN]; [STD] as amended |
-| D-4 | The submodule pins `v0.2.0` for the build (T-001), then the etcli commit that adds `cli.writeHelp` (T-004), then `v0.3.0` once Planar's move is done and it is tagged (T-007). | [OWN]; see A-1 |
+| D-4 | The submodule pins etcli's `main` at `4685df9`, the merge of etcli-zig#20, which adds `cli.writeHelp` (T-001). It moves to `v0.3.0` once Planar's move is done and that is tagged (T-007). v0.2.0 can't be used: it targets Zig 0.16 and uses the `**` operator that Zig 0.17 removed. | [OWN]; see A-1 |
 | D-5 | The handler-file layout of [STD] §Handler files is followed as written. | [OWN] |
 
 ### Assumptions
 
-- **A-1.** The owner chose "v0.2.0 now, v0.3.0 later". v0.2.0 has no
-  `cli.writeHelp`, so the build lands on v0.2.0, and the handlers move the
-  pin to the etcli commit on `main` that adds it (D-4). That keeps the hold
-  on v0.3.0, though etcli's guide says consumers pin a tag. Confirm at
-  review, or tag v0.3.0 once etcli-zig#20 merges.
+- **A-1.** Accepted by the owner on 2026-12-09: Planar pins etcli's
+  `main` until v0.3.0 is tagged after the move, an exception to etcli's
+  "consumers pin a tag" for that window. v0.2.0, the owner's first choice,
+  doesn't build on Zig 0.17, so T-001 pins `4685df9` directly (D-4).
 - **A-2.** Withdrawn: it assumed etcli would pass the context (D-3).
 
 ### Prerequisites outside this repository
@@ -82,14 +82,13 @@ etcli-zig v0.3.0 tag waits until this move is done [OWN].
 | P-2 | etcli-zig: `cli.writeHelp(root, path, writer)` ([etcli-zig#20](https://github.com/locusipse/etcli-zig/pull/20)). | T-004 |
 | P-3 | etcli-zig: tag v0.3.0, after T-006 merges. | T-007 |
 
-### Open questions
+### Decided questions
 
-- **O-1.** Under etcli an empty positional is skipped (SPEC-ISSUE-1), so
+- **O-1.** Decided by the owner on 2026-12-09: accepted. Under etcli an empty positional is skipped (SPEC-ISSUE-1), so
   `planar new "" --next x` and `planar event ""` would fail with exit 2.
   Today they create an item or event with an empty title or summary.
-  Proposed: accept the change, since an empty title is not useful, and
-  pin it in TEST-6. The owner decides at review. It doesn't block T-001
-  to T-003.
+  The change is accepted, since an empty title is not useful, and TEST-6
+  pins it.
 
 ### Non-goals
 

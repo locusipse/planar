@@ -11,7 +11,7 @@ serves.
 | Layout ID | Path | Responsibility | Design or requirement ID |
 |---|---|---|---|
 | LAY-1 | `.gitmodules` (new) | Declares the `extern/etcli-zig` submodule, URL `../etcli-zig.git`. | TS-1 |
-| LAY-2 | `extern/etcli-zig` (new, submodule) | etcli-zig at the pinned commit (D-4), later `v0.3.0`. Never edited here. | TS-1, TS-10 |
+| LAY-2 | `extern/etcli-zig` (new, submodule) | etcli-zig at `4685df9` (D-4), later `v0.3.0`. Never edited here. | TS-1, TS-10 |
 | LAY-3 | `build.zig` (new) | The executable, SQLite, the migration catalog and the etcli module; the install path; the `test` step; the missing-submodule message. | TS-1, TS-8 |
 | LAY-4 | `build.zig.zon` (new) | Package name, `minimum_zig_version`, the `etcli` path dependency, `paths`. | TS-1 |
 | LAY-5 | `Makefile` (changed) | Generated inputs as today; `native` runs `zig build`; `native-test` adds `zig build test`. | TS-1, TS-8 |
@@ -40,4 +40,4 @@ and `evals/`.
 
 Shared paths that order the tasks: `native/main.zig` (T-003, T-004),
 `native/test_cli.py` (T-002, T-004), `build.zig` (T-001, T-005),
-`extern/etcli-zig` (T-001, T-004, T-007), and the docs of LAY-21 (T-006).
+`extern/etcli-zig` (T-001, T-007), and the docs of LAY-21 (T-006).
