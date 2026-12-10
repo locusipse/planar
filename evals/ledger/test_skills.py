@@ -58,7 +58,7 @@ class NoPrivatePath(unittest.TestCase):
         for path in support.markdown_files():
             inside = False
             for number, line in enumerate(path.read_text().splitlines(), 1):
-                if line.startswith("```"):
+                if line.lstrip().startswith("```"):
                     inside = not inside
                 elif not inside:
                     with self.subTest(file=str(path.relative_to(support.ROOT)), line=number):
