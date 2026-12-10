@@ -35,6 +35,36 @@ clients record the same SHA-256 of the snapshot payload so retries preserve
 later edits. See
 [ADR 0012](adr/0012-native-ledger-executable.md).
 
+The executable is laid out as the
+[Zig CLI standard](https://github.com/locusipse/project-standards/blob/main/zig/docs/cli.md)
+asks:
+
+- `native/main.zig` holds the version, the command tree assembled from the
+  handler files, and `run`. `run` handles `--version`, parses with etcli's
+  `cli.parse`, prints help or a parse error, and calls the matched handler
+  through an exhaustive switch, `runCommand`.
+- `native/handlers/<domain>/` holds one file per verb, or per group of verbs
+  that share their flags (`claims/lease.zig` holds `claim`, `renew`,
+  `release` and `complete`). The domains are `ledger`, `hooks`, `work`,
+  `claims`, `commits` and `authority`. Each file exports the verb's `cmd` and
+  `run(ctx, args)`, which turns etcli's typed arguments into calls to the
+  domain code. `native/handlers.zig` groups them.
+- `native/context.zig` holds what every handler needs besides its arguments:
+  I/O, the arena allocator, the stdout writer and the current directory.
+  `main` builds it once; there are no globals.
+- `native/session.zig` holds the steps the verbs share: resolving the ledger's
+  paths, opening it with its version checks and migrations, draining commit
+  receipts, and running a work verb in one transaction. `native/output.zig`
+  prints results as JSON or text.
+- The domain code (`work.zig`, `queries.zig`, `transfer.zig`, `snapshot.zig`,
+  `capture.zig`, `migrations.zig`, `view.zig`) knows nothing about the command
+  line.
+
+`build.zig` builds it. It compiles the vendored SQLite, imports the generated
+migration catalog, and takes etcli from the `extern/etcli-zig` submodule
+through `build.zig.zon`. The Makefile generates the inputs and drives
+`zig build`.
+
 ## The short version
 
 Planar packages the same Markdown core for Claude Code and the serial minimal
