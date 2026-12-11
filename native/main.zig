@@ -8,7 +8,7 @@ const Context = @import("context.zig").Context;
 
 // Configuration.
 
-const version = "planar 0.1.0-native.6";
+const version = "planar 0.1.0-native.7";
 
 /// Every leaf names its ledger with exactly one of `--directory` and
 /// `--database`. A group on the root is not checked for its leaves, so

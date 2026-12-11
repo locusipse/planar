@@ -488,7 +488,7 @@ class NativeLedger(unittest.TestCase):
     def test_version_and_help(self):
         """Version and generated help (TEST-3 of specs/cli-on-etcli)."""
         version = subprocess.run([BINARY, "--version"], capture_output=True, text=True)
-        self.assertEqual((version.returncode, version.stdout), (0, "planar 0.1.0-native.6\n"))
+        self.assertEqual((version.returncode, version.stdout), (0, "planar 0.1.0-native.7\n"))
         root = subprocess.run([BINARY, "--help"], capture_output=True, text=True)
         self.assertEqual(root.returncode, 0)
         for name in ("orient", "claim", "transfer"):

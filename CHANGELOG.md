@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+## v0.1.0-native.7 (2026-12-10)
+
 - Remove the deprecated spec and conductor plugins, with their evaluation
   workspace, evaluation docs and formal models. Their last versions are at
   the tags `planar-plugin-v0.1.0` and `conductor-v0.1.1`.
