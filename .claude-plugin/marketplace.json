@@ -3,22 +3,12 @@
   "owner": {
     "name": "rdrsss"
   },
-  "description": "The Planar plugin for Claude Code.",
+  "description": "The Planar plugin for Claude Code and Codex.",
   "plugins": [
     {
       "name": "planar",
       "source": "./plugins/planar",
-      "description": "Deprecated since 2026-12-09, for projects already under way only: new specs are written with Forma and loops run in Centurion. Spec-driven development for long-running agent work: skills, agents and Markdown specs, with no engine."
-    },
-    {
-      "name": "conductor",
-      "source": "./plugins/conductor",
-      "description": "Deprecated since 2026-12-09, for Planar runs already under way only: loops run in Centurion. Orchestrator of orchestrators for Planar: starts, follows and answers for Planar runs in host sessions through impulsor, with no engine."
-    },
-    {
-      "name": "ledger",
-      "source": "./plugins/ledger",
-      "description": "Work ledger skills over the Planar CLI: orient, claim commits, track work items, hand work to another home, search history. Built here as ledger until the deprecated planar plugin leaves this repository, then renamed planar."
+      "description": "Work ledger skills over the Planar CLI: orient, claim commits, track work items, hand work to another home, search history."
     }
   ]
 }

@@ -14,13 +14,6 @@ __pycache__/
 .coverage.*
 htmlcov/
 *.egg-info/
-/evals/build/
-/evals/dist/
-
-# Local evaluation output; keep cases, fixtures and lockfiles versioned
-/evals/jobs/
-/evals/results/
-/evals/.cache/
 
 /zig-out/
 /.zig-cache/

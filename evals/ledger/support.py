@@ -1,4 +1,4 @@
-"""Shared fixtures for the ledger plugin's model-free tests.
+"""Shared fixtures for the planar plugin's model-free tests.
 
 Implements TS-8 and TS-11 of proposal 0003 (P-55): finds the plugin, reads
 the CLI lines out of its Markdown, builds a scratch ledger and repository,
@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / os.environ.get("LEDGER_PLUGIN_DIR", "plugins/ledger")
+PLUGIN = ROOT / os.environ.get("PLANAR_PLUGIN_DIR", "plugins/planar")
 FENCE = re.compile(r"^[ \t]*```(\S*)[ \t]*(.*)$")
 PLACEHOLDER = re.compile(r"<([A-Z][A-Z_]*)>")
 

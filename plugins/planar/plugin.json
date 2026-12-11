@@ -1,11 +1,11 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "planar",
-  "version": "0.1.0",
-  "description": "Spec-driven development for long-running agent work: skills, agents and Markdown specs, with no engine.",
+  "version": "0.3.0",
+  "description": "Work ledger skills over the Planar CLI: orient, claim commits, track work items, hand work to another home, search history.",
   "author": {
-    "name": "rdrsss"
+    "name": "locusipse"
   },
-  "repository": "https://github.com/rdrsss/planar",
+  "repository": "https://github.com/locusipse/planar",
   "license": "MIT"
 }

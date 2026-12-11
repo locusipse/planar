@@ -1,5 +1,5 @@
 """TEST-1, TEST-2 and TEST-4g of proposal 0003 (P-55): the CLI lines in the
-ledger plugin parse, no plugin file names a private path or a lease command,
+planar plugin parse, no plugin file names a private path or a lease command,
 and the resolution block of references/cli.md picks the right ledger flag."""
 
 import os
@@ -26,7 +26,7 @@ class CliLinesParse(unittest.TestCase):
         cls.fixture.close()
 
     def test_lines_exist(self) -> None:
-        self.assertTrue(support.cli_lines(), "no planar lines found: is LEDGER_PLUGIN_DIR right?")
+        self.assertTrue(support.cli_lines(), "no planar lines found: is PLANAR_PLUGIN_DIR right?")
 
     def test_every_line_parses(self) -> None:
         for path, line in support.cli_lines():

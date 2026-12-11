@@ -1,5 +1,0 @@
-version: 1
-profile: minimal
-policies:
-  default:
-    worktree: none

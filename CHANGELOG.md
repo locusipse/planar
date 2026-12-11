@@ -4,6 +4,11 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- Remove the deprecated spec and conductor plugins, with their evaluation
+  workspace, evaluation docs and formal models. Their last versions are at
+  the tags `planar-plugin-v0.1.0` and `conductor-v0.1.1`.
+- Rename the ledger plugin `planar` and move it to `plugins/planar/`
+  (0.3.0): its skills are `/planar:*`, and it installs as `planar@planar`.
 - The standalone CLI finds its ledger from `--ledger PATH` or the
   `PLANAR_LEDGER` variable, a directory or a database file; `--directory`
   and `--database` still win (P-61).
