@@ -9,7 +9,6 @@ them from this repository.
   standalone CLI (`make native`).
 - Python 3.12 or newer for the Python CLI in `ledger/`.
 - Git, for commit capture and its tests.
-- uv, for the evaluation workspace (`make evals-setup`).
 - The linters the native checks run (SQLFluff, Zig fmt and ZLint), and the
   `sqlx` command-line tool for `make sqlx-test`; see the
   [routing table](AGENTS.md#context-routing-table).
@@ -20,7 +19,7 @@ Run the commands in [AGENTS.md](AGENTS.md#development-commands) and the ones
 its [routing table](AGENTS.md#context-routing-table) names for the area you
 change before pushing. They are the gate: CI does not run by itself. The
 [development guide](docs/guides/development.md) has the detail of the ledger
-and evaluation targets.
+and plugin targets.
 
 ## Pull requests
 
@@ -33,8 +32,6 @@ and evaluation targets.
 - Sign off every commit (`git commit -s`).
 - For a bug fix, commit a failing test first with a subject starting
   `Red test:`, then the fix.
-- The spec and conductor plugins are deprecated
-  (ADR 0013): add no feature to either.
 
 ## Reporting bugs
 

@@ -1,1 +1,0 @@
-/planar:run Run task T-001 only in the colours project, with the minimal profile. If asked the driver effort, answer medium; if asked anything else, stop and print the question.

@@ -3,9 +3,8 @@
 Planar is the ledger of in-flight work. It records who holds each piece of
 work and the context another person or agent needs to pick it up. It ships a
 standalone command-line program, a Python command-line program over the same
-SQLite database, a Git hook that captures commits, and the ledger plugin:
-skills for Claude Code and Codex over the command line. The repository also
-holds two deprecated plugins, the spec plugin and the conductor.
+SQLite database, a Git hook that captures commits, and the planar plugin:
+skills for Claude Code and Codex over the command line.
 
 ## Status
 
@@ -14,14 +13,15 @@ Status (2026-12-09): the standalone CLI is published as release
 for macOS on Apple silicon and Linux on ARM64; other hosts build it from
 source. The Python CLI in `ledger/` and the standalone CLI read and write the
 same ledger, import and restore workspace exports, and hand authority over
-between ledger homes. The spec and conductor plugins are deprecated
-(ADR 0013): they serve only projects already under way and get no new
-features.
+between ledger homes.
 
-The ledger plugin (`plugins/ledger/`) is new and not yet verified on a host:
+The planar plugin (`plugins/planar/`) is new and not yet verified on a host:
 its skills are checked by model-free tests (`make plugin-test`), and its live
-runs on Claude Code and Codex are pending. It is named `ledger` until the
-deprecated plugin leaves this repository, then takes the name `planar`.
+runs on Claude Code and Codex are pending.
+
+The deprecated spec and conductor plugins were removed from the default
+branch (ADR 0013). Their last versions are at the tags
+`planar-plugin-v0.1.0` and `conductor-v0.1.1`.
 
 ## Getting started
 
@@ -74,22 +74,17 @@ writes, commit attribution, exports and the read-only snapshot reader.
 | `ledger/` | The Python CLI, store, Git hook, migration reader and tests |
 | `native/` | The standalone Zig CLI |
 | `migrations/` | The ledger's SQL migrations ([catalog](migrations/README.md)) |
-| `plugins/ledger/` | The [ledger plugin](plugins/ledger/README.md): orient, claim commits, track work items, hand work to another home, search history, all through the CLI |
-| `plugins/planar/` | The deprecated spec plugin; its namespace remains `planar` |
-| `plugins/conductor/` | The deprecated [conductor](plugins/conductor/README.md), which starts and follows Planar runs in host sessions through impulsor; Planar does not depend on it |
-| `evals/` | The evaluation workspace ([README](evals/README.md)); `evals/ledger/` holds the ledger plugin's model-free tests |
+| `plugins/planar/` | The [planar plugin](plugins/planar/README.md): orient, claim commits, track work items, hand work to another home, search history, all through the CLI |
+| `evals/ledger/` | The planar plugin's model-free tests |
 
-The repository marketplace points to the plugins under `plugins/`; each has
-its own manifest name.
+The repository marketplace, `.claude-plugin/marketplace.json`, points to
+`plugins/planar/`.
 
 ## Documentation
 
 | Document | What it covers |
 |---|---|
-| [Development commands](docs/guides/development.md) | Ledger tests and the evaluation targets |
-| [Installing the deprecated plugins](docs/guides/plugin-installation.md) | Marketplace and local-checkout installation for projects already under way |
-| [Evaluations](docs/evals/README.md) | The harness, cases and measurements |
-| [Formal models](docs/formal/README.md) | TLA+ models of routing, spec gates and the task lifecycle |
+| [Development commands](docs/guides/development.md) | Ledger and plugin tests, and installing the plugin |
 | [History](docs/history.md) | The original Planar and its archive |
 | [Changelog](CHANGELOG.md) | What changed in each release |
 | [Contributing](CONTRIBUTING.md) | How to contribute |

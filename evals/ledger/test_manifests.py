@@ -1,4 +1,4 @@
-"""TEST-3 of proposal 0003 (P-55): the ledger plugin's manifests, its
+"""TEST-3 of proposal 0003 (P-55): the planar plugin's manifests, its
 marketplace entry and the form of its skills."""
 
 import json
