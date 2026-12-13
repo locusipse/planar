@@ -1,6 +1,6 @@
 # Planar
 
-![Two surveyors map the course of a Roman road through the hills.](images/banner.png)
+![Two surveyors map the course of a Roman road through the hills.](images/banner.webp)
 
 Planar is the ledger of in-flight work. It records who holds each piece of
 work and the context another person or agent needs to pick it up. It ships a
