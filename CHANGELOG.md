@@ -4,6 +4,13 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- `attribute` and `attach` find a recorded commit by its hash, from its clone
+  or any worktree of it, and after the worktree it was made in is removed;
+  a hash or a prefix of at least seven digits works outside the repository,
+  and `--repo` tells apart two recorded commits with one hash. A work item
+  names the commit's clone, not the worktree. Migration 0003 adds the
+  `clones` table, filled by capture and `record-commit` (P-162).
+
 ## v0.1.0-native.7 (2026-12-10)
 
 - Remove the deprecated spec and conductor plugins, with their evaluation

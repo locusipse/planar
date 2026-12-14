@@ -22,6 +22,25 @@ def git(repo, *args, optional=False):
     return result.stdout.rstrip("\n")
 
 
+def probe(repo, *args):
+    """Run a Git question whose failure is an answer: "" when it fails."""
+    try:
+        return git(repo, *args)
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def clone_of(repo):
+    """The clone a checkout belongs to: the directory holding Git's common
+    directory, the same for a clone and every worktree made from it. A bare
+    repository is its own clone. "" when the checkout is gone."""
+    common = probe(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not common:
+        return ""
+    common = Path(common)
+    return str(common.parent if common.name == ".git" else common)
+
+
 def setup(repo, directory, preview):
     hooks = Path(__file__).resolve().parent / "hooks"
     previous = git(repo, "config", "--get", "core.hooksPath", optional=True)
@@ -53,7 +72,7 @@ def enqueue(repo, directory=None):
     # Resolve HEAD once. Read its subject by immutable ID.
     commit = git(repo, "rev-parse", "HEAD")
     branch = git(repo, "branch", "--show-current")
-    row = dict(repo=git(repo, "rev-parse", "--show-toplevel"), commit_hash=commit,
+    row = dict(repo=git(repo, "rev-parse", "--show-toplevel"), clone=clone_of(repo), commit_hash=commit,
                branch=branch or None, summary=git(repo, "show", "-s", "--format=%s", commit),
                time=datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"))
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=queue,
@@ -63,6 +82,11 @@ def enqueue(repo, directory=None):
         os.fsync(stream.fileno())
     source = Path(stream.name)
     source.rename(source.with_suffix(".json"))
+
+
+def record_clone(con, path, clone):
+    con.execute("""INSERT INTO clones(path, clone) VALUES (?, ?)
+        ON CONFLICT(path) DO UPDATE SET clone=excluded.clone""", (path, clone))
 
 
 def drain(directory, database=None):
@@ -82,6 +106,8 @@ def drain(directory, database=None):
                 con.execute("""INSERT INTO captured_commits(repo, commit_hash, branch, summary, time)
                     VALUES (:repo, :commit_hash, :branch, :summary, :time)
                     ON CONFLICT(repo, commit_hash) DO NOTHING""", row)
+                if row.get("clone"):  # A receipt from before the clone was kept has none.
+                    record_clone(con, row["repo"], row["clone"])
             path.unlink(missing_ok=True)
         con.row_factory = sqlite3.Row
         return [dict(row) for row in con.execute(
