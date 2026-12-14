@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+## v0.1.0-native.8 (2026-12-14)
+
 - `attribute` and `attach` find a recorded commit by its hash, from its clone
   or any worktree of it, and after the worktree it was made in is removed;
   a hash or a prefix of at least seven digits works outside the repository,
