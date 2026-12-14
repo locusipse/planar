@@ -59,9 +59,13 @@ $(NATIVE_OUT)/planar: $(NATIVE_OUT)/migration_catalog.zig $(NATIVE_OUT)/sqlite3.
 zig-lint: check-zig
 	$(ZIG) fmt --check native build.zig build.zig.zon
 	$(ZLINT) --deny-warnings native
+# Each lint runs inside its directory, beside its .sqlfluff: SQLFluff takes the templater only from the current
+# directory's config.
 sql-lint:
-	$(SQLFLUFF) lint migrations ledger/sqlx.sql native/export.sql native/packet.sql
-	cat native/rows.sql native/orient.sql | $(SQLFLUFF) lint --stdin-filename native/orientation.sql -
+	cd migrations && $(SQLFLUFF) lint .
+	cd ledger && $(SQLFLUFF) lint sqlx.sql
+	cd native && $(SQLFLUFF) lint export.sql packet.sql
+	cd native && cat rows.sql orient.sql | $(SQLFLUFF) lint --stdin-filename orientation.sql -
 check-zig-latest: check-zig
 	python3 native/check_zig_release.py
 native-test: native zig-lint sql-lint
