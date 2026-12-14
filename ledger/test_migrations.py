@@ -21,7 +21,7 @@ class MigrationTest(unittest.TestCase):
 
     def test_failed_migration_rolls_back_schema_and_history(self):
         good = migrations.catalog()
-        broken = migrations.Migration(3, "broken", "CREATE TABLE transient(x); SELECT missing;", "")
+        broken = migrations.Migration(good[-1].version + 1, "broken", "CREATE TABLE transient(x); SELECT missing;", "")
         with closing(sqlite3.connect(":memory:")) as db:
             db.execute("BEGIN IMMEDIATE")
             migrations.apply(db)
@@ -30,5 +30,5 @@ class MigrationTest(unittest.TestCase):
                 with self.assertRaises(sqlite3.Error), db:
                     db.execute("BEGIN IMMEDIATE")
                     migrations.apply(db)
-            self.assertEqual(db.execute("SELECT max(version) FROM _sqlx_migrations").fetchone(), (2,))
+            self.assertEqual(db.execute("SELECT max(version) FROM _sqlx_migrations").fetchone(), (good[-1].version,))
             self.assertFalse(db.execute("SELECT name FROM sqlite_schema WHERE name='transient'").fetchone())

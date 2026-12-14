@@ -225,6 +225,62 @@ class NativeLedger(unittest.TestCase):
         self.assertEqual((event["actor"], event["summary"]), ("worker", "first"))
         self.assertEqual(result["work_items"][0]["repos"], [str(repo.resolve())])
 
+    def test_a_worktree_commit_is_attributed_from_its_clone_and_after_removal(self):
+        def git(*args, cwd):
+            done = subprocess.run(["git", "-C", cwd, "-c", "user.name=Test", "-c",
+                                   "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+                                   *args], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+        for name, program in (("native", BINARY), ("reference", REFERENCE)):
+            with self.subTest(program=name):
+                self.directory = self.root / ("ledger-" + name)
+                clone = (self.root / ("clone-" + name)).resolve()
+                tree = self.root / ("tree-" + name)
+                subprocess.run(["git", "init", "-q", clone], check=True)
+                git("commit", "--allow-empty", "-qm", "base", cwd=clone)
+                git("worktree", "add", "-q", "-b", "feature", tree, cwd=clone)
+                tree = tree.resolve()
+                shas = []
+                for subject in ("first", "second", "third"):
+                    git("commit", "--allow-empty", "-qm", subject, cwd=tree)
+                    shas.append(subprocess.check_output(["git", "-C", tree, "rev-parse", "HEAD"], text=True).strip())
+                    # Captured as the hook does: in the worktree, which names its clone.
+                    self.cli("capture-head", program=program, cwd=tree)
+                for title in ("one", "two", "three", "four"):
+                    self.cli("new", title, "--next", "work", program=program)
+
+                def history(item):
+                    return json.loads(self.cli("--json", "history", "--item", item, program=program).stdout)
+
+                # From the clone: the latest unclaimed commit of any of its worktrees.
+                self.assertEqual(self.cli("attribute", "1", "--actor", "claude", program=program,
+                                          cwd=clone).stdout.strip(), shas[2])
+                # The item names the clone, not the worktree.
+                self.assertEqual(history("1")["work_items"][0]["repos"], [str(clone)])
+                git("worktree", "remove", tree, cwd=clone)
+                # After the worktree is gone: by its hash from the clone, and by
+                # its removed path, which is kept as given.
+                self.assertEqual(self.cli("attribute", "2", shas[1], "--actor", "codex", program=program,
+                                          cwd=clone).stdout.strip(), shas[1])
+                self.assertEqual(self.cli("attribute", "3", shas[0][:9], "--repo", tree, "--actor", "human",
+                                          program=program, cwd=self.root).stdout.strip(), shas[0])
+                event, = history("3")["events"]
+                self.assertEqual((event["actor"], event["repo"]), ("human", str(tree)))
+                self.assertEqual(history("3")["work_items"][0]["repos"], [str(clone)])
+                # Two recorded commits with one hash, neither here: name the repository.
+                self.cli("record-commit", "--repo", "/gone/a", "--commit", "a" * 40, "--subject", "a",
+                         program=program)
+                self.cli("record-commit", "--repo", "/gone/b", "--commit", "a" * 40, "--subject", "b",
+                         program=program)
+                self.assertNotEqual(self.cli("attach", "4", "a" * 40, program=program, cwd=self.root,
+                                             check=False).returncode, 0)
+                self.assertEqual(self.cli("attach", "4", "a" * 40, "--repo", "/gone/b", program=program,
+                                          cwd=self.root).stdout.strip(), "a" * 40)
+                self.assertEqual(history("4")["events"][0]["summary"], "b")
+                # Too short to be a hash, and unknown to Git here.
+                self.assertNotEqual(self.cli("attach", "4", "abc", program=program, cwd=self.root,
+                                             check=False).returncode, 0)
+
     def test_embedded_migrations_interoperate_and_refuse_drift(self):
         self.cli("new", "preserve", "--next", "resume", program=REFERENCE)
         path = self.directory / "ledger.db"
@@ -237,7 +293,11 @@ class NativeLedger(unittest.TestCase):
         with closing(sqlite3.connect(path)) as db:
             rows = db.execute("SELECT version,typeof(checksum),length(checksum) "
                               "FROM _sqlx_migrations ORDER BY version").fetchall()
-            self.assertEqual(rows, [(1, "blob", 48), (2, "blob", 48)])
+            self.assertEqual(rows, [(1, "blob", 48), (2, "blob", 48), (3, "blob", 48)])
+        self.cli("migrate", "down")
+        with closing(sqlite3.connect(path)) as db:
+            self.assertFalse(db.execute("SELECT name FROM sqlite_schema WHERE name='clones'").fetchone())
+            self.assertTrue(db.execute("SELECT name FROM sqlite_schema WHERE name='claims'").fetchone())
         self.cli("migrate", "down")
         with closing(sqlite3.connect(path)) as db:
             self.assertFalse(db.execute("SELECT name FROM sqlite_schema WHERE name='claims'").fetchone())
@@ -251,7 +311,7 @@ class NativeLedger(unittest.TestCase):
             self.assertNotEqual(self.cli("list", program=executable, check=False).returncode, 0)
         self.assertNotEqual(self.cli("migrate", "down", check=False).returncode, 0)
         with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (2,))
+            self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (3,))
 
     def test_snapshot_retry_across_clients_and_restore_authority(self):
         title = "Café 🧭\n\x7f"

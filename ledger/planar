@@ -64,7 +64,7 @@ def arguments():
         sub = cmd.add_parser(command)
         sub.add_argument("item", type=int)
         sub.add_argument("commit", nargs="?" if command == "attribute" else None)
-        sub.add_argument("--repo", type=Path, default=Path.cwd())
+        sub.add_argument("--repo", type=Path)
         if command == "attribute":
             sub.add_argument("--actor", required=True)
             sub.add_argument("--next")
@@ -205,6 +205,9 @@ def run(args):
                     )
                 ],
             )
+            # The clone, when the repository is still there to ask.
+            if clone := capture.clone_of(args.repo):
+                capture.record_clone(db, str(args.repo.resolve()), clone)
             return
         if cmd == "home":
             return transfer.identity(db)
@@ -279,11 +282,10 @@ def run(args):
                 ),
             ).lastrowid
         elif cmd in ("attribute", "attach"):
-            repo = capture.git(args.repo, "rev-parse", "--show-toplevel")
             return store.attribute(
                 db,
                 args.item,
-                repo,
+                args.repo,
                 args.commit,
                 getattr(args, "actor", None),
                 getattr(args, "next", None),

@@ -2,7 +2,8 @@
 //! runs each against the ledger. It does not parse the command line, print
 //! results or open the database.
 const std = @import("std");
-const Context = @import("capture.zig").Context;
+const capture = @import("capture.zig");
+const Context = capture.Context;
 const Db = @import("sqlite.zig").Db;
 pub const uuid_sql = "lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-'||substr('89ab',1+(random() & 3),1)||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6)))";
 pub const Command = enum { transfer, accept, new, update, link, event, claim, renew, release, complete, home, @"part-of", @"blocked-by", dependencies, attach, attribute, @"record-commit" };
@@ -103,20 +104,48 @@ pub const Tx = struct {
         _ = try t.query("INSERT INTO edges VALUES(?1->>'item',?1->>'external_home',?1->>'target_id') ON CONFLICT(item,home,target) DO NOTHING");
         return t.dependencies();
     }
+    /// Finds the recorded commit a reference names. A commit is found by its
+    /// full hash wherever it was recorded: from its clone, from any worktree of
+    /// it, and after the worktree it was made in is removed. When two recorded
+    /// commits share the hash, the one recorded in this checkout, then in its
+    /// clone or a worktree of it, is taken. Without a reference, the latest
+    /// unclaimed commit of this checkout, its clone or a worktree of it.
+    fn recorded(t: Tx, args: Args) ![]const u8 {
+        const here = args.repo orelse ".";
+        // A removed worktree's path is kept as given, to match what was recorded.
+        const top: []const u8 = t.c.probe(&.{ "git", "-C", here, "rev-parse", "--show-toplevel" }) catch if (args.repo) |given| given else "";
+        const clone: []const u8 = capture.cloneOf(t.c, here) catch try t.db.scalar(t.c.a, "SELECT clone FROM clones WHERE path=?1", &.{top});
+        const local = "(repo=?1 OR repo=?2 OR repo IN (SELECT path FROM clones WHERE clone=?2 AND ?2!=''))";
+        const ref = args.commit orelse {
+            if (top.len == 0 and clone.len == 0) return error.NotARepository;
+            return t.db.scalar(t.c.a, "SELECT id FROM events WHERE " ++ local ++ " AND actor='unclaimed' AND commit_hash IS NOT NULL ORDER BY time DESC,id DESC LIMIT 1", &.{ top, clone });
+        };
+        const sha: []const u8 = if (top.len == 0) "" else t.c.probe(&.{ "git", "-C", here, "rev-parse", "--quiet", "--verify", "--end-of-options", try std.mem.concat(t.c.a, u8, &.{ ref, "^{commit}" }) }) catch "";
+        // Unknown to Git here (another repository, or a removed worktree): a
+        // hash or an unambiguous prefix of one, of at least seven digits.
+        const prefix = if (sha.len > 0) sha else if (ref.len >= 7 and ref.len <= 40 and isHex(ref)) try std.ascii.allocLowerString(t.c.a, ref) else return error.UnknownCommit;
+        const found = try t.db.scalar(t.c.a, "WITH c AS (SELECT id,repo=?1 AS exact," ++ local ++ " AS near FROM events WHERE substr(commit_hash,1,length(?3))=?3 AND (?4='' OR commit_hash=?4)) " ++
+            "SELECT CASE WHEN (SELECT count(*) FROM c)=1 THEN (SELECT id FROM c) WHEN (SELECT count(*) FROM c WHERE exact)=1 THEN (SELECT id FROM c WHERE exact) " ++
+            "WHEN (SELECT count(*) FROM c WHERE near)=1 THEN (SELECT id FROM c WHERE near) WHEN (SELECT count(*) FROM c)=0 THEN '' ELSE 'ambiguous' END", &.{ top, clone, prefix, sha });
+        if (std.mem.eql(u8, found, "ambiguous")) return error.AmbiguousCommit;
+        return found;
+    }
+    fn isHex(text: []const u8) bool {
+        for (text) |ch| if (!std.ascii.isHex(ch)) return false;
+        return true;
+    }
     fn attribute(t: Tx, cmd: Command, args: Args) ![]const u8 {
-        const repo = try t.c.child(&.{ "git", "-C", args.repo orelse ".", "rev-parse", "--show-toplevel" });
-        const event_id = if (args.commit) |ref| blk: {
-            const sha = try t.c.child(&.{ "git", "-C", repo, "rev-parse", "--verify", "--end-of-options", try std.mem.concat(t.c.a, u8, &.{ ref, "^{commit}" }) });
-            break :blk try t.db.scalar(t.c.a, "SELECT id FROM events WHERE repo=?1 AND commit_hash=?2", &.{ repo, sha });
-        } else try t.db.scalar(t.c.a, "SELECT id FROM events WHERE repo=?1 AND actor='unclaimed' AND commit_hash IS NOT NULL ORDER BY time DESC,id DESC LIMIT 1", &.{repo});
+        const event_id = try t.recorded(args);
         if (event_id.len == 0) return error.UnknownCommit;
         const prior = try t.db.scalar(t.c.a, "SELECT work_item_id FROM events WHERE id=?2 AND work_item_id!=?1->>'item'", &.{ t.payload, event_id });
         if (prior.len > 0) {
             const denied = try t.db.scalar(t.c.a, "SELECT 1 WHERE EXISTS(SELECT 1 FROM departures WHERE item=?1) OR EXISTS(SELECT 1 FROM claims WHERE item=?1 AND holder IS NOT NULL AND expires>?2)", &.{ prior, t.at });
             if (denied.len > 0) return error.PreviousItemUnavailable;
         }
+        // The item names the commit's clone, not the worktree it was made in.
+        const repo = try t.db.scalar(t.c.a, "SELECT coalesce((SELECT clone FROM clones WHERE path=e.repo),e.repo) FROM events e WHERE id=?1", &.{event_id});
         var update = args;
-        update.repos = &.{repo};
+        update.repos = if (repo.len > 0) &.{repo} else &.{};
         _ = try t.change(.update, update);
         return t.db.scalar(t.c.a, "UPDATE events SET work_item_id=?1->>'item',actor=CASE WHEN ?3='attribute' THEN coalesce(nullif(?1->>'actor',''),actor) ELSE actor END WHERE id=?2 RETURNING json_quote(commit_hash)", &.{ t.payload, event_id, @tagName(cmd) });
     }
@@ -150,6 +179,10 @@ pub fn execute(c: Context, db: Db, cmd: Command, args: Args) anyerror![]const u8
         .attach, .attribute => return t.attribute(cmd, args),
         .@"record-commit" => {
             _ = try t.timed("INSERT INTO events(time,repo,branch,commit_hash,actor,summary) VALUES(?2,?1->>'repo',NULLIF(?1->>'branch',''),?1->>'commit','unclaimed',?1->>'subject') ON CONFLICT(repo,commit_hash) DO NOTHING");
+            // The clone, when the repository is still there to ask.
+            if (args.repo) |repo| if (capture.cloneOf(t.c, repo)) |clone| {
+                _ = try t.db.scalar(t.c.a, "INSERT INTO clones(path,clone) VALUES(?1,?2) ON CONFLICT(path) DO UPDATE SET clone=excluded.clone", &.{ repo, clone });
+            } else |_| {};
             return "null";
         },
         .new, .update => {

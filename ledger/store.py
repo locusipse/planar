@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
+from pathlib import Path
 import sqlite3
 
 import migrations
@@ -152,20 +153,57 @@ def add_link(db, ident, kind, target):
     db.execute("UPDATE work_items SET updated=? WHERE id=?", (now(), ident))
 
 
-def attribute(db, ident, repo, commit, actor, step):
-    if commit:
-        sha = capture.git(
-            repo, "rev-parse", "--verify", "--end-of-options", commit + "^{commit}"
-        )
-        row = db.execute(
-            "SELECT * FROM events WHERE repo=? AND commit_hash=?", (repo, sha)
-        ).fetchone()
-    else:
-        row = db.execute(
-            """SELECT * FROM events WHERE repo=? AND actor='unclaimed'
+def recorded(db, repo, commit):
+    """The recorded commit a reference names, as `planar attribute` finds it.
+
+    A commit is found by its full hash wherever it was recorded: from its
+    clone, from any worktree of it, and after the worktree it was made in is
+    removed. When two recorded commits share the hash, the one recorded in
+    this checkout, then in its clone or a worktree of it, is taken. Without a
+    reference, the latest unclaimed commit of this checkout, its clone or a
+    worktree of it.
+    """
+    here = repo or Path.cwd()
+    # A removed worktree's path is kept as given, to match what was recorded.
+    top = capture.probe(here, "rev-parse", "--show-toplevel") or (str(repo) if repo else "")
+    clone = capture.clone_of(here)
+    if not clone:
+        found = db.execute("SELECT clone FROM clones WHERE path=?", (top,)).fetchone()
+        clone = found[0] if found else ""
+    local = "(repo=:top OR repo=:clone OR repo IN (SELECT path FROM clones WHERE clone=:clone AND :clone!=''))"
+    if not commit:
+        if not top and not clone:
+            raise ValueError("not a Git repository")
+        return db.execute(
+            f"""SELECT * FROM events WHERE {local} AND actor='unclaimed'
             AND commit_hash IS NOT NULL ORDER BY time DESC,id DESC LIMIT 1""",
-            (repo,),
+            dict(top=top, clone=clone),
         ).fetchone()
+    sha = capture.probe(here, "rev-parse", "--quiet", "--verify", "--end-of-options",
+                        commit + "^{commit}") if top else ""
+    # Unknown to Git here (another repository, or a removed worktree): a hash
+    # or an unambiguous prefix of one, of at least seven digits.
+    if sha:
+        prefix = sha
+    elif 7 <= len(commit) <= 40 and all(ch in "0123456789abcdefABCDEF" for ch in commit):
+        prefix = commit.lower()
+    else:
+        raise ValueError("no matching recorded commit")
+    rows = db.execute(
+        f"""SELECT *, repo=:top AS exact, {local} AS near FROM events
+        WHERE substr(commit_hash,1,length(:prefix))=:prefix AND (:sha='' OR commit_hash=:sha)""",
+        dict(top=top, clone=clone, prefix=prefix, sha=sha),
+    ).fetchall()
+    for pick in (rows, [r for r in rows if r["exact"]], [r for r in rows if r["near"]]):
+        if len(pick) == 1:
+            return pick[0]
+    if rows:
+        raise ValueError("ambiguous commit: name its repository with --repo")
+    return None
+
+
+def attribute(db, ident, repo, commit, actor, step):
+    row = recorded(db, repo, commit)
     if row is None:
         raise ValueError("no matching recorded commit")
     if row["work_item_id"] not in (None, ident):
@@ -173,7 +211,10 @@ def attribute(db, ident, repo, commit, actor, step):
         from ownership import guard
 
         guard(db, row["work_item_id"], None, None, now())
-    change_item(db, ident, None, None, step, [repo], [])
+    # The item names the commit's clone, not the worktree it was made in.
+    found = db.execute("SELECT clone FROM clones WHERE path=?", (row["repo"],)).fetchone()
+    named = found[0] if found else row["repo"]
+    change_item(db, ident, None, None, step, [named] if named else [], [])
     db.execute(
         "UPDATE events SET work_item_id=?,actor=? WHERE id=?",
         (ident, actor or row["actor"], row["id"]),
