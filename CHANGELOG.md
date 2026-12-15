@@ -4,6 +4,15 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- Make the scan cheap (P-186). A repository whose branch heads did not move
+  since the previous scan costs one Git process, the read of its branch heads
+  (it cost two); a repository that moved costs three however many branches
+  moved (the heads, the worktrees, one `git log` of every moved branch), where
+  it cost one `git log` per moved branch. `sync --repo PATH` no longer asks Git
+  for the clone when PATH is a tracked clone. Add `orient --no-scan`, which
+  skips the scan for a caller that has just run `sync` and still ingests
+  pending hook receipts.
+
 ## v0.1.0-native.9 (2026-12-15)
 
 - The ledger reads Git itself (P-186). `repo add`, `repo remove` and `repo

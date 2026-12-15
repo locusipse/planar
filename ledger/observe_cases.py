@@ -236,6 +236,83 @@ class ObserveCases:
         self.run_cli("sync", "--repo", other, fail=True)
         self.assertEqual(len(self.run_cli("sync", "--repo", self.repo)["repositories"]), 1)
 
+    def count_git(self):
+        """Put a `git` first on PATH that logs each invocation; the log's path."""
+        fake = self.root / "git-bin"
+        fake.mkdir(exist_ok=True)
+        log = self.root / "git-calls.log"
+        log.write_text("")
+        real = subprocess.run(["which", "git"], capture_output=True, text=True, check=True).stdout.strip()
+        wrapper = fake / "git"
+        wrapper.write_text(f"#!/bin/sh\necho \"$*\" >> '{log}'\nexec '{real}' \"$@\"\n")
+        wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
+        self.env["PATH"] = f"{fake}{os.pathsep}{os.environ['PATH']}"
+        return log
+
+    def calls(self, log):
+        calls = log.read_text().splitlines()
+        log.write_text("")
+        return calls
+
+    def test_a_scan_of_an_unchanged_repository_runs_one_git_process(self):
+        git(self.repo, "branch", "idle")
+        tree = self.root / "tree"
+        git(self.repo, "worktree", "add", "-q", "-b", "feature", str(tree))
+        self.tracked()
+        self.run_cli("sync")
+        log = self.count_git()
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+        (call,) = self.calls(log)
+        self.assertIn("for-each-ref", call)
+        # So does a scan by orient, and one of the clone alone; the scan that
+        # orient does not run costs none.
+        self.run_cli("orient", "--offline")
+        self.assertEqual(len(self.calls(log)), 1)
+        self.run_cli("sync", "--repo", self.repo)
+        self.assertEqual(len(self.calls(log)), 1)
+        self.run_cli("orient", "--offline", "--no-scan")
+        self.assertEqual(self.calls(log), [])
+
+    def test_a_scan_of_a_moved_repository_batches_its_git_processes(self):
+        self.tracked()
+        self.run_cli("sync")
+        git(self.repo, "checkout", "-q", "-b", "a")
+        first = self.commit("on a")
+        git(self.repo, "checkout", "-q", "-b", "b")
+        second = self.commit("on b")
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "checkout", "-q", "-b", "c")
+        third = self.commit("on c")
+        git(self.repo, "checkout", "-q", "main")
+        log = self.count_git()
+        self.assertEqual(self.run_cli("sync")["recorded"], 3)
+        # The refs, the worktrees and one log of every moved branch.
+        self.assertEqual([c.split()[2] for c in self.calls(log)], ["for-each-ref", "worktree", "log"])
+        got = sorted(self.unclaimed(), key=lambda e: e["id"])
+        # A commit is under the first branch, by name, that reaches it.
+        self.assertEqual([(e["commit_hash"], e["branch"]) for e in got],
+                         [(first, "a"), (second, "b"), (third, "c")])
+
+    def test_orient_without_a_scan_records_nothing_for_a_moved_branch(self):
+        self.tracked()
+        self.run_cli("sync")
+        sha = self.commit("moved")
+        self.assertEqual(self.run_cli("orient", "--offline", "--no-scan")["unclaimed_commits"], [])
+        self.assertEqual(self.run_cli("orient", "--offline", "--no-scan")["problems"], [])
+        self.assertEqual(self.run_cli("sync")["recorded"], 1)
+        self.assertEqual([e["commit_hash"] for e in self.unclaimed()], [sha])
+
+    def test_orient_without_a_scan_still_ingests_hook_receipts(self):
+        self.tracked()
+        self.run_cli("setup-hooks", "--repo", self.repo)
+        self.run_cli("sync")
+        sha = self.commit("hooked")
+        self.assertEqual(len(list((self.directory / "pending").glob("*.json"))), 1)
+        got = self.run_cli("orient", "--offline", "--no-scan")["unclaimed_commits"]
+        self.assertEqual([e["commit_hash"] for e in got], [sha])
+        self.assertEqual(list((self.directory / "pending").glob("*.json")), [])
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+
     def test_a_missing_clone_is_a_problem_and_does_not_stop_orient(self):
         other = self.root / "other"
         other.mkdir()

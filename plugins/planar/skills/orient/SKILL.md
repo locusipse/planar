@@ -22,7 +22,8 @@ in full first, and follow it exactly.
 
 - This skill changes no work item and runs no command but `orient`. `orient`
   first scans the tracked repositories and records the commits it finds
-  there, unclaimed; it reads only local Git, so `--offline` does not skip it.
+  there, unclaimed; it reads only local Git, so `--offline` does not skip it. Only
+  `--no-scan` does, and only after a `sync` the same session just ran.
 - It never edits a document or a fact to resolve drift; it reports.
 - Report from the JSON the CLI prints, never from memory or an earlier
   session.
@@ -40,6 +41,13 @@ Pull request states come from GitHub through `gh`. Leave them out with
 ```sh
 planar orient
 planar orient --offline
+```
+
+When the session has just run `planar sync`, skip the second scan with
+`--no-scan`; pending hook receipts are still ingested:
+
+```sh
+planar orient --no-scan
 ```
 
 When the operator asks for more or fewer recent events, add `--events`:

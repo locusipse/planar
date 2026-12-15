@@ -88,7 +88,10 @@ planar repo remove ../planar
 ```
 
 A scan reads only local Git, so it works offline. `orient` runs it first
-(also with `--offline`, which leaves out only the GitHub questions). `repo add`
+(also with `--offline`, which leaves out only the GitHub questions; `orient
+--no-scan` skips the scan for a caller that has just run `sync`). A repository
+whose branch heads did not move since the previous scan costs one Git process,
+the read of its branch heads. `repo add`
 takes the baseline itself: it notes the branch heads and records no commit,
 so a commit made after `repo add` is seen by the next scan. Each scan records, for every local branch whose head
 moved, the commits reachable from the head and from no head the previous scan

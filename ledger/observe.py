@@ -98,12 +98,13 @@ def checkouts(clone):
     return where
 
 
-def new_commits(clone, head, seen):
-    """Commits reachable from `head` and from none of `seen`, oldest first."""
+def new_commits(clone, heads, seen):
+    """Commits reachable from `heads` and from none of `seen`, oldest first,
+    from one Git process. Each has its parents, to attribute it to a branch."""
 
     def log(excluded):
         return git(
-            clone, "log", "--topo-order", "--reverse", FORMAT, head,
+            clone, "log", "--topo-order", "--reverse", FORMAT, *heads,
             *("^" + sha for sha in excluded), "--",
         )
 
@@ -117,8 +118,27 @@ def new_commits(clone, head, seen):
     for line in out.splitlines():
         sha, stamp, committer, parents, subject = line.split("\t", 4)
         commits.append(dict(hash=sha, time=int(stamp), committer=committer,
-                            merge=len(parents.split()) > 1, subject=subject))
+                            parents=parents.split(), subject=subject))
     return commits
+
+
+def by_branch(commits, heads, moved):
+    """Each new commit under the first moved branch, in name order, that
+    reaches it; (branch, commit) pairs, a branch's commits oldest first."""
+    found = {c["hash"]: c for c in commits}
+    order = {c["hash"]: i for i, c in enumerate(commits)}
+    taken, pairs = set(), []
+    for branch in sorted(moved):
+        mine, todo = [], [heads[branch]]
+        while todo:
+            sha = todo.pop()
+            if sha in taken or sha not in found:
+                continue
+            taken.add(sha)
+            mine.append(found[sha])
+            todo.extend(found[sha]["parents"])
+        pairs += [(branch, c) for c in sorted(mine, key=lambda c: order[c["hash"]])]
+    return pairs
 
 
 def record(db, clone, commits):
@@ -133,23 +153,26 @@ def record(db, clone, commits):
 
 
 def scan_one(db, clone, scanned):
+    """Scan one clone. Its branch heads are read with one Git process; when
+    none moved since the previous scan, that is the only one."""
     heads = branches(clone)
     previous = dict(db.execute("SELECT branch, head FROM repository_heads WHERE clone = ?", (clone,)))
+    if scanned is not None and heads == previous:
+        db.execute("UPDATE repositories SET scanned = ? WHERE clone = ?", (store.now(), clone))
+        return dict(clone=clone, baseline=False, recorded=0, error=None)
     commits = []
     where = checkouts(clone)
     # Know each worktree's clone while it exists, for commits recorded after it is gone.
     for path in set(where.values()):
         capture.record_clone(db, path, clone)
     if scanned is not None:
-        seen, known = list(set(previous.values())), set()
-        for branch in sorted(heads):
-            if previous.get(branch) == heads[branch]:
+        moved = [b for b in heads if previous.get(b) != heads[b]]
+        found = new_commits(clone, sorted({heads[b] for b in moved}), sorted(set(previous.values()))) if moved else []
+        for branch, commit in by_branch(found, heads, moved):
+            if len(commit["parents"]) > 1 and commit["committer"] == GITHUB_COMMITTER:
                 continue
-            for commit in new_commits(clone, heads[branch], seen):
-                if commit["hash"] in known or (commit["merge"] and commit["committer"] == GITHUB_COMMITTER):
-                    continue
-                known.add(commit["hash"])
-                commits.append(dict(commit, branch=branch, repo=where.get(branch, clone)))
+            commits.append(dict(hash=commit["hash"], time=commit["time"], subject=commit["subject"],
+                                branch=branch, repo=where.get(branch, clone)))
     recorded = record(db, clone, commits)
     db.execute("DELETE FROM repository_heads WHERE clone = ?", (clone,))
     db.executemany(
@@ -167,7 +190,10 @@ def scan(db, only=None):
     """
     rows = db.execute("SELECT clone, scanned FROM repositories ORDER BY clone").fetchall()
     if only is not None:
-        clone = capture.clone_of(only)
+        # A tracked clone's own path needs no Git process to be recognised.
+        clone = str(Path(only).resolve())
+        if clone not in {r["clone"] for r in rows}:
+            clone = capture.clone_of(only)
         rows = [r for r in rows if r["clone"] == clone]
         if not rows:
             raise ValueError(f"repository is not tracked: {only}")

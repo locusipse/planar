@@ -82,26 +82,29 @@ fn checkouts(c: Context, clone: []const u8) !std.StringHashMapUnmanaged([]const 
     return where;
 }
 
-const Commit = struct { hash: []const u8, time: i64, committer: []const u8, merge: bool, subject: []const u8 };
+const Commit = struct { hash: []const u8, time: i64, committer: []const u8, parents: []const []const u8, subject: []const u8 };
 
-fn log(c: Context, clone: []const u8, head: []const u8, seen: []const []const u8) ![]const u8 {
+/// One `git log` of the commits reachable from `heads` and from none of `seen`.
+fn log(c: Context, clone: []const u8, heads: []const []const u8, seen: []const []const u8) ![]const u8 {
     var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(c.a, &.{ "log", "--topo-order", "--reverse", log_format, head });
+    try argv.appendSlice(c.a, &.{ "log", "--topo-order", "--reverse", log_format });
+    try argv.appendSlice(c.a, heads);
     for (seen) |sha| try argv.append(c.a, try std.mem.concat(c.a, u8, &.{ "^", sha }));
     try argv.append(c.a, "--");
     return git(c, clone, argv.items);
 }
 
-/// Commits reachable from `head` and from none of `seen`, oldest first.
-fn newCommits(c: Context, clone: []const u8, head: []const u8, seen: []const []const u8) ![]const Commit {
-    const out = log(c, clone, head, seen) catch retry: {
+/// Commits reachable from `heads` and from none of `seen`, oldest first, from
+/// one Git process. Each has its parents, to attribute it to a branch.
+fn newCommits(c: Context, clone: []const u8, heads: []const []const u8, seen: []const []const u8) ![]const Commit {
+    const out = log(c, clone, heads, seen) catch retry: {
         // A head the previous scan saw may be gone from the clone.
         var kept: std.ArrayList([]const u8) = .empty;
         for (seen) |sha| {
             _ = git(c, clone, &.{ "rev-parse", "--verify", "--quiet", try std.mem.concat(c.a, u8, &.{ sha, "^{commit}" }) }) catch continue;
             try kept.append(c.a, sha);
         }
-        break :retry try log(c, clone, head, kept.items);
+        break :retry try log(c, clone, heads, kept.items);
     };
     var commits: std.ArrayList(Commit) = .empty;
     var lines = std.mem.tokenizeScalar(u8, out, '\n');
@@ -111,7 +114,10 @@ fn newCommits(c: Context, clone: []const u8, head: []const u8, seen: []const []c
         const stamp = fields.next() orelse continue;
         const committer = fields.next() orelse continue;
         const parents = fields.next() orelse continue;
-        try commits.append(c.a, .{ .hash = hash, .time = try std.fmt.parseInt(i64, stamp, 10), .committer = committer, .merge = std.mem.indexOfScalar(u8, parents, ' ') != null, .subject = fields.rest() });
+        var list: std.ArrayList([]const u8) = .empty;
+        var each = std.mem.tokenizeScalar(u8, parents, ' ');
+        while (each.next()) |parent| try list.append(c.a, parent);
+        try commits.append(c.a, .{ .hash = hash, .time = try std.fmt.parseInt(i64, stamp, 10), .committer = committer, .parents = list.items, .subject = fields.rest() });
     }
     return commits.items;
 }
@@ -119,31 +125,69 @@ fn newCommits(c: Context, clone: []const u8, head: []const u8, seen: []const []c
 /// What the ledger stores of a scanned commit.
 const Row = struct { hash: []const u8, time: i64, subject: []const u8, branch: []const u8, repo: []const u8 };
 
+fn nameBefore(_: void, a: Head, b: Head) bool {
+    return std.mem.lessThan(u8, a[0], b[0]);
+}
+
+fn indexBefore(_: void, a: usize, b: usize) bool {
+    return a < b;
+}
+
+/// Each new commit under the first moved branch, in name order, that reaches
+/// it, a branch's commits oldest first; the commits GitHub merged are left out.
+fn byBranch(c: Context, commits: []const Commit, moved: []const Head, where: std.StringHashMapUnmanaged([]const u8), clone: []const u8, rows: *std.ArrayList(Row)) !void {
+    var index: std.StringHashMapUnmanaged(usize) = .empty;
+    for (commits, 0..) |commit, i| try index.put(c.a, commit.hash, i);
+    const taken = try c.a.alloc(bool, commits.len);
+    @memset(taken, false);
+    for (moved) |head| {
+        var mine: std.ArrayList(usize) = .empty;
+        var todo: std.ArrayList(usize) = .empty;
+        if (index.get(head[1])) |i| try todo.append(c.a, i);
+        while (todo.pop()) |i| {
+            if (taken[i]) continue;
+            taken[i] = true;
+            try mine.append(c.a, i);
+            for (commits[i].parents) |parent| if (index.get(parent)) |j| try todo.append(c.a, j);
+        }
+        std.mem.sort(usize, mine.items, {}, indexBefore);
+        for (mine.items) |i| {
+            const commit = commits[i];
+            if (commit.parents.len > 1 and std.mem.eql(u8, commit.committer, github_committer)) continue;
+            try rows.append(c.a, .{ .hash = commit.hash, .time = commit.time, .subject = commit.subject, .branch = head[0], .repo = where.get(head[0]) orelse clone });
+        }
+    }
+}
+
+/// Scan one clone. Its branch heads are read with one Git process; when none
+/// moved since the previous scan, that is the only one.
 fn scanOne(c: Context, db: Db, clone: []const u8, scanned: bool) !Result {
     const heads = try branches(c, clone);
     const saved = try db.scalar(c.a, "SELECT json_group_array(json_array(branch,head)) FROM repository_heads WHERE clone=?1", &.{clone});
     const previous = (try std.json.parseFromSlice([]const Head, c.a, saved, .{})).value;
+    var before: std.StringHashMapUnmanaged([]const u8) = .empty;
+    for (previous) |old| try before.put(c.a, old[0], old[1]);
+    var moved: std.ArrayList(Head) = .empty;
+    for (heads) |head| {
+        if (before.get(head[0])) |old| if (std.mem.eql(u8, old, head[1])) continue;
+        try moved.append(c.a, head);
+    }
+    if (scanned and moved.items.len == 0 and heads.len == previous.len) {
+        _ = try db.scalar(c.a, "UPDATE repositories SET scanned=strftime('%FT%TZ','now') WHERE clone=?1", &.{clone});
+        return .{ .clone = clone, .baseline = false, .recorded = 0, .@"error" = null };
+    }
     var rows: std.ArrayList(Row) = .empty;
     const where = try checkouts(c, clone);
     // Know each worktree's clone while it exists, for commits recorded after it is gone.
     var trees = where.valueIterator();
     while (trees.next()) |path| _ = try db.scalar(c.a, "INSERT INTO clones(path,clone) VALUES(?1,?2) ON CONFLICT(path) DO UPDATE SET clone=excluded.clone", &.{ path.*, clone });
-    if (scanned) {
+    if (scanned and moved.items.len > 0) {
         var unique: std.StringArrayHashMapUnmanaged(void) = .empty;
         for (previous) |old| try unique.put(c.a, old[1], {});
-        const seen = unique.keys();
-        var known: std.StringHashMapUnmanaged(void) = .empty;
-        for (heads) |head| {
-            const moved = for (previous) |old| {
-                if (std.mem.eql(u8, old[0], head[0])) break !std.mem.eql(u8, old[1], head[1]);
-            } else true;
-            if (!moved) continue;
-            for (try newCommits(c, clone, head[1], seen)) |commit| {
-                if (known.contains(commit.hash) or (commit.merge and std.mem.eql(u8, commit.committer, github_committer))) continue;
-                try known.put(c.a, commit.hash, {});
-                try rows.append(c.a, .{ .hash = commit.hash, .time = commit.time, .subject = commit.subject, .branch = head[0], .repo = where.get(head[0]) orelse clone });
-            }
-        }
+        var tips: std.StringArrayHashMapUnmanaged(void) = .empty;
+        for (moved.items) |head| try tips.put(c.a, head[1], {});
+        std.mem.sort(Head, moved.items, {}, nameBefore);
+        try byBranch(c, try newCommits(c, clone, tips.keys(), unique.keys()), moved.items, where, clone, &rows);
     }
     var recorded: i64 = 0;
     if (rows.items.len > 0) {
@@ -160,12 +204,19 @@ fn scanOne(c: Context, db: Db, clone: []const u8, scanned: bool) !Result {
 
 const Tracked = struct { clone: []const u8, scanned: ?[]const u8 };
 
+/// The clone `path` names: a tracked clone's own path needs no Git process.
+fn trackedClone(c: Context, tracked: []const Tracked, path: []const u8) ![]const u8 {
+    const resolved = try std.fs.path.resolve(c.a, &.{path});
+    for (tracked) |repo| if (std.mem.eql(u8, repo.clone, resolved)) return resolved;
+    return capture.cloneOf(c, path) catch path;
+}
+
 /// Scan every tracked repository, or the clone of `only`. A repository that
 /// cannot be read is reported and does not stop the rest.
 pub fn scan(c: Context, db: Db, only: ?[]const u8) ![]const Result {
     const listed = try db.scalar(c.a, "SELECT json_group_array(json_object('clone',clone,'scanned',scanned) ORDER BY clone) FROM repositories", &.{});
     const tracked = (try std.json.parseFromSlice([]const Tracked, c.a, listed, .{})).value;
-    const wanted: ?[]const u8 = if (only) |path| capture.cloneOf(c, path) catch path else null;
+    const wanted: ?[]const u8 = if (only) |path| try trackedClone(c, tracked, path) else null;
     var results: std.ArrayList(Result) = .empty;
     var found = only == null;
     for (tracked) |repo| {
