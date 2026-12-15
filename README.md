@@ -13,7 +13,7 @@ facts from their sources and reports where they disagree.
 ## Status
 
 Status (2026-12-15): the standalone CLI is published as release
-[0.1.0-native.9](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.9)
+[0.1.0-native.10](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.10)
 for macOS on Apple silicon and Linux on ARM64; other hosts build it from
 source. The Python CLI in `ledger/` and the standalone CLI read and write the
 same ledger, import and restore workspace exports, and hand authority over
@@ -33,7 +33,7 @@ branch (ADR 0013). Their last versions are at the tags
 ## Getting started
 
 Download the executable for your host and `SHA256SUMS` from the
-[0.1.0-native.9 release](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.9).
+[0.1.0-native.10 release](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.10).
 Run the matching command in your download directory and compare its output
 with the entry for that filename in `SHA256SUMS`.
 
