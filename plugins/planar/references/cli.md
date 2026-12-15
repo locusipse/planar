@@ -53,7 +53,8 @@ returned. Never fill one with a value you made up.
 `orient` first scans the repositories the ledger tracks (`repo add` notes
 their branch heads, and later commits are recorded) and records the new
 commits it finds there as unclaimed, once per clone; the scan reads only
-local Git, also with `--offline`. Its result lists `drift`, the keys whose
+local Git, also with `--offline`. `--no-scan` skips the scan, for a caller that
+has just run `sync`; pending hook receipts are still ingested. Its result lists `drift`, the keys whose
 sources disagree. It changes no work item.
 
 - **Exit 0.** Standard output is JSON. Report from it, not from memory.
