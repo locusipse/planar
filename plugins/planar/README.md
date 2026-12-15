@@ -8,7 +8,7 @@ database, a launcher or a hook.
 
 | Skill | Does |
 |---|---|
-| `/planar:orient` | Shows active and blocked work items, their next steps, problems and unclaimed commits |
+| `/planar:orient` | Scans the tracked repositories for new commits, then shows active and blocked work items, their next steps, problems, unclaimed commits and drifting facts; changes no work item |
 | `/planar:commit` | Records a commit the session just made and attributes it to a work item |
 | `/planar:item` | Creates, updates and links work items, and marks them done or blocked |
 | `/planar:handoff` | Reads a home's identity, writes a transfer packet, accepts one |

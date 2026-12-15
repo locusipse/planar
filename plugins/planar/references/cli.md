@@ -50,6 +50,11 @@ returned. Never fill one with a value you made up.
 
 ## 3. Read the result
 
+`orient` first scans the repositories the ledger tracks (`repo add`) and
+records the new commits it finds there as unclaimed; the scan reads only
+local Git, also with `--offline`. Its result lists `drift`, the keys whose
+sources disagree. It changes no work item.
+
 - **Exit 0.** Standard output is JSON. Report from it, not from memory.
 - **Exit 1.** The command failed, and standard error holds one line,
   `error: planar: <Name>`. Report the name. For `ClaimMismatch` the work
