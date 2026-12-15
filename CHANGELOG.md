@@ -8,9 +8,10 @@ What changed in each release of Planar, newest first.
   list` choose the repositories to track; `sync [--repo PATH]` and the start
   of every `orient` (also `--offline`) scan them and record the commits on
   local branches that moved since the previous scan, with branch, subject,
-  commit time and the worktree that has the branch checked out. The first
-  scan records nothing; merge commits made by GitHub are skipped; a commit a
-  hook or `record-commit` recorded is not recorded again. Hooks and
+  commit time and the worktree that has the branch checked out. `repo add`
+  notes the branch heads as the baseline and records nothing; merge commits
+  made by GitHub are skipped; a commit is recorded once per clone, so one a
+  scan, a hook or `record-commit` already recorded is not recorded again. Hooks and
   `setup-hooks` keep working as an optional fast path.
 - Add facts: `fact set KEY VALUE --source NAME [--observed]`, `fact unset`
   and `facts [KEY] [--drift]` record what each source says about a key and

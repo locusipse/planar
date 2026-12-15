@@ -54,7 +54,7 @@ class ObserveCases:
         self.tracked()
         self.tracked()
         (row,) = self.run_cli("repo", "list")["repositories"]
-        self.assertEqual((row["clone"], row["scanned"]), (str(self.repo), None))
+        self.assertEqual(row["clone"], str(self.repo))
         # A subdirectory names the same clone.
         (self.repo / "sub").mkdir()
         self.assertEqual(self.run_cli("repo", "add", self.repo / "sub"), str(self.repo))
@@ -63,15 +63,20 @@ class ObserveCases:
         self.run_cli("repo", "remove", self.repo, fail=True)
         self.run_cli("repo", "add", self.root, fail=True)
 
-    def test_first_scan_is_the_baseline(self):
+    def test_repo_add_takes_the_baseline(self):
         self.tracked()
-        first = self.run_cli("sync")
-        self.assertEqual(first["recorded"], 0)
-        self.assertTrue(first["repositories"][0]["baseline"])
-        self.assertEqual(self.unclaimed(), [])
         (row,) = self.run_cli("repo", "list")["repositories"]
         self.assertIsNotNone(row["scanned"])
-        self.assertFalse(self.run_cli("sync")["repositories"][0]["baseline"])
+        self.assertEqual(self.unclaimed(), [])
+        # A commit made between add and the first sync is not lost.
+        sha = self.commit("between add and sync")
+        first = self.run_cli("sync")
+        self.assertEqual(first["recorded"], 1)
+        self.assertFalse(first["repositories"][0]["baseline"])
+        self.assertEqual([e["commit_hash"] for e in self.unclaimed()], [sha])
+        # Adding again keeps the baseline: nothing is skipped or repeated.
+        self.tracked()
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
 
     def test_a_new_commit_is_recorded_once_with_its_details(self):
         self.tracked()
@@ -124,6 +129,42 @@ class ObserveCases:
         self.run_cli("sync")
         self.run_cli("record-commit", "--repo", self.repo, "--commit", sha, "--branch", "main",
                      "--subject", "scanned first")
+        self.assertEqual(len(self.unclaimed()), 1)
+
+    def test_a_receipt_ingested_after_the_scan_recorded_the_commit_leaves_one_record(self):
+        self.tracked()
+        self.run_cli("setup-hooks", "--repo", self.repo)
+        tree = self.root / "tree"
+        git(self.repo, "worktree", "add", "-q", "-b", "side", str(tree))
+        self.run_cli("sync")
+        sha = self.commit("made in a worktree", tree)
+        receipts = list((self.directory / "pending").glob("*.json"))
+        self.assertEqual(len(receipts), 1)
+        payload = receipts[0].read_bytes()
+        receipts[0].unlink()
+        # The branch is now checked out in no worktree, so the scan records the
+        # commit under the clone, before the hook's receipt is ingested.
+        git(self.repo, "worktree", "remove", "--force", str(tree))
+        self.run_cli("sync")
+        (event,) = self.unclaimed()
+        self.assertEqual((event["commit_hash"], event["repo"]), (sha, str(self.repo)))
+        receipts[0].write_bytes(payload)
+        (event,) = self.unclaimed()
+        self.assertEqual(event["repo"], str(self.repo))
+        self.assertFalse(receipts[0].exists())
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+
+    def test_record_commit_from_a_worktree_after_the_scan_leaves_one_record(self):
+        self.tracked()
+        tree = self.root / "tree"
+        git(self.repo, "worktree", "add", "-q", "-b", "side", str(tree))
+        self.run_cli("sync")
+        sha = self.commit("made in a worktree", tree)
+        git(self.repo, "worktree", "remove", "--force", str(tree))
+        self.run_cli("sync")
+        # record-commit names the worktree path; its clone is the one scanned.
+        self.run_cli("record-commit", "--repo", tree, "--commit", sha, "--branch", "side",
+                     "--subject", "made in a worktree")
         self.assertEqual(len(self.unclaimed()), 1)
 
     def test_a_hook_receipt_and_a_scan_leave_one_record(self):

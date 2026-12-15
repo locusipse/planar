@@ -104,9 +104,14 @@ def import_data(db, source, retired=False):
 
 
 def ingest(db, commits):
+    # A commit is recorded once per clone, whatever worktree path a record carries.
     db.executemany(
         """INSERT INTO events(time, repo, branch, commit_hash, actor, summary)
-        VALUES(:time,:repo,:branch,:commit_hash,'unclaimed',:summary)
+        SELECT :time,:repo,:branch,:commit_hash,'unclaimed',:summary
+        WHERE NOT EXISTS (
+            SELECT 1 FROM events e WHERE e.commit_hash=:commit_hash
+            AND coalesce((SELECT clone FROM clones WHERE path=e.repo), e.repo)
+              = coalesce((SELECT clone FROM clones WHERE path=:repo), :repo))
         ON CONFLICT(repo,commit_hash) DO NOTHING""",
         commits,
     )

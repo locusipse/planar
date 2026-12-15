@@ -26,6 +26,8 @@ pub const Result = struct {
 pub fn addRepo(c: Context, db: Db, path: []const u8) ![]const u8 {
     const clone = capture.cloneOf(c, path) catch return error.NotARepository;
     _ = try db.scalar(c.a, "INSERT INTO repositories(clone,added) VALUES(?1,strftime('%FT%TZ','now')) ON CONFLICT(clone) DO NOTHING", &.{clone});
+    // The baseline is taken here, so no commit made before the first scan is lost.
+    if ((try db.scalar(c.a, "SELECT 1 FROM repositories WHERE clone=?1 AND scanned IS NULL", &.{clone})).len > 0) _ = try scanOne(c, db, clone, false);
     return clone;
 }
 
@@ -120,11 +122,14 @@ fn scanOne(c: Context, db: Db, clone: []const u8, scanned: bool) !Result {
     const saved = try db.scalar(c.a, "SELECT json_group_array(json_array(branch,head)) FROM repository_heads WHERE clone=?1", &.{clone});
     const previous = (try std.json.parseFromSlice([]const Head, c.a, saved, .{})).value;
     var rows: std.ArrayList(Row) = .empty;
+    const where = try checkouts(c, clone);
+    // Know each worktree's clone while it exists, for commits recorded after it is gone.
+    var trees = where.valueIterator();
+    while (trees.next()) |path| _ = try db.scalar(c.a, "INSERT INTO clones(path,clone) VALUES(?1,?2) ON CONFLICT(path) DO UPDATE SET clone=excluded.clone", &.{ path.*, clone });
     if (scanned) {
         var unique: std.StringArrayHashMapUnmanaged(void) = .empty;
         for (previous) |old| try unique.put(c.a, old[1], {});
         const seen = unique.keys();
-        const where = try checkouts(c, clone);
         var known: std.StringHashMapUnmanaged(void) = .empty;
         for (heads) |head| {
             const moved = for (previous) |old| {

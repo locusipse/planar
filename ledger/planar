@@ -213,6 +213,10 @@ def run(args):
             store.import_data(db, args.source, retired=cmd == "restore")
         store.ingest(db, commits)
         if cmd == "record-commit":
+            # The clone, when the repository is still there to ask, first: a
+            # commit is recorded once per clone.
+            if clone := capture.clone_of(args.repo):
+                capture.record_clone(db, str(args.repo.resolve()), clone)
             store.ingest(
                 db,
                 [
@@ -225,9 +229,6 @@ def run(args):
                     )
                 ],
             )
-            # The clone, when the repository is still there to ask.
-            if clone := capture.clone_of(args.repo):
-                capture.record_clone(db, str(args.repo.resolve()), clone)
             return
         if cmd == "repo":
             if args.action == "list":

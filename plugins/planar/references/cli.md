@@ -50,8 +50,9 @@ returned. Never fill one with a value you made up.
 
 ## 3. Read the result
 
-`orient` first scans the repositories the ledger tracks (`repo add`) and
-records the new commits it finds there as unclaimed; the scan reads only
+`orient` first scans the repositories the ledger tracks (`repo add` notes
+their branch heads, and later commits are recorded) and records the new
+commits it finds there as unclaimed, once per clone; the scan reads only
 local Git, also with `--offline`. Its result lists `drift`, the keys whose
 sources disagree. It changes no work item.
 

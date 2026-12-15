@@ -51,6 +51,9 @@ def add(db, path):
         "INSERT INTO repositories(clone, added) VALUES (?, ?) ON CONFLICT(clone) DO NOTHING",
         (clone, store.now()),
     )
+    # The baseline is taken here, so no commit made before the first scan is lost.
+    if db.execute("SELECT scanned FROM repositories WHERE clone = ?", (clone,)).fetchone()[0] is None:
+        scan_one(db, clone, None)
     return clone
 
 
@@ -131,8 +134,11 @@ def scan_one(db, clone, scanned):
     heads = branches(clone)
     previous = dict(db.execute("SELECT branch, head FROM repository_heads WHERE clone = ?", (clone,)))
     commits = []
+    where = checkouts(clone)
+    # Know each worktree's clone while it exists, for commits recorded after it is gone.
+    for path in set(where.values()):
+        capture.record_clone(db, path, clone)
     if scanned is not None:
-        where = checkouts(clone)
         seen, known = list(set(previous.values())), set()
         for branch in sorted(heads):
             if previous.get(branch) == heads[branch]:

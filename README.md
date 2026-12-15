@@ -84,14 +84,15 @@ planar repo remove ../planar
 ```
 
 A scan reads only local Git, so it works offline. `orient` runs it first
-(also with `--offline`, which leaves out only the GitHub questions). The first
-scan of a repository records no commit: it notes the branch heads as the
-starting point. Each later scan records, for every local branch whose head
+(also with `--offline`, which leaves out only the GitHub questions). `repo add`
+takes the baseline itself: it notes the branch heads and records no commit,
+so a commit made after `repo add` is seen by the next scan. Each scan records, for every local branch whose head
 moved, the commits reachable from the head and from no head the previous scan
 saw, oldest first, with the branch, subject and commit time, and the worktree
 that has the branch checked out (otherwise the clone). Merge commits GitHub
 made (committer `noreply@github.com`) are skipped, and a commit already
-recorded by a scan, a hook or `record-commit` is never recorded twice. A
+recorded by a scan, a hook or `record-commit` is never recorded twice: a
+commit is recorded once per clone, whatever worktree path a record carries. A
 branch made and deleted between two scans is not seen.
 
 The ledger also holds facts: what each source says about a key. Planar reads

@@ -218,7 +218,7 @@ fn git(h: *Harness, dir: []const u8, committer: []const u8, args: []const []cons
     return h.ctx.c.child(try std.mem.concat(a, []const u8, &.{ base, args }));
 }
 
-test "scan: the first scan is the baseline, a new commit is recorded once, a GitHub merge is skipped" {
+test "scan: repo add takes the baseline, a new commit is recorded once, a GitHub merge is skipped" {
     var h: Harness = undefined;
     try h.init();
     defer h.deinit();
@@ -228,9 +228,10 @@ test "scan: the first scan is the baseline, a new commit is recorded once, a Git
     _ = try git(&h, h.root, ordinary, &.{ "init", "-q", "-b", "main", repo });
     _ = try git(&h, repo, ordinary, &.{ "commit", "-q", "--allow-empty", "-m", "first" });
     try std.testing.expectEqualStrings(repo, (try h.json("a", &.{ "repo", "add", repo })).string);
+    // `repo add` took the baseline, so the first sync is an ordinary scan.
     const baseline = try h.json("a", &.{"sync"});
     try std.testing.expectEqual(0, field(baseline, "recorded").integer);
-    try std.testing.expect(field(field(baseline, "repositories").array.items[0], "baseline").bool);
+    try std.testing.expect(!field(field(baseline, "repositories").array.items[0], "baseline").bool);
     _ = try git(&h, repo, ordinary, &.{ "commit", "-q", "--allow-empty", "-m", "second" });
     const sha = try git(&h, repo, ordinary, &.{ "rev-parse", "HEAD" });
     _ = try git(&h, repo, "noreply@github.com", &.{ "commit", "-q", "--allow-empty", "-m", "merge on GitHub" });

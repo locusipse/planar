@@ -178,11 +178,14 @@ pub fn execute(c: Context, db: Db, cmd: Command, args: Args) anyerror![]const u8
         .@"part-of", .@"blocked-by" => return t.graph(cmd, args),
         .attach, .attribute => return t.attribute(cmd, args),
         .@"record-commit" => {
-            _ = try t.timed("INSERT INTO events(time,repo,branch,commit_hash,actor,summary) VALUES(?2,?1->>'repo',NULLIF(?1->>'branch',''),?1->>'commit','unclaimed',?1->>'subject') ON CONFLICT(repo,commit_hash) DO NOTHING");
-            // The clone, when the repository is still there to ask.
+            // The clone, when the repository is still there to ask, first: a
+            // commit is recorded once per clone, whatever worktree path a record carries.
             if (args.repo) |repo| if (capture.cloneOf(t.c, repo)) |clone| {
                 _ = try t.db.scalar(t.c.a, "INSERT INTO clones(path,clone) VALUES(?1,?2) ON CONFLICT(path) DO UPDATE SET clone=excluded.clone", &.{ repo, clone });
             } else |_| {};
+            _ = try t.timed("INSERT INTO events(time,repo,branch,commit_hash,actor,summary) SELECT ?2,?1->>'repo',NULLIF(?1->>'branch',''),?1->>'commit','unclaimed',?1->>'subject' " ++
+                "WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.commit_hash=?1->>'commit' AND coalesce((SELECT clone FROM clones WHERE path=e.repo),e.repo)=coalesce((SELECT clone FROM clones WHERE path=?1->>'repo'),?1->>'repo')) " ++
+                "ON CONFLICT(repo,commit_hash) DO NOTHING");
             return "null";
         },
         .new, .update => {

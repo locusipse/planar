@@ -77,7 +77,7 @@ pub fn drain(c: Context, db: Db, path: []const u8, writing: bool) !void {
         // A receipt from before the clone was kept has none.
         _ = try db.scalar(c.a, "INSERT INTO clones(path,clone) SELECT json_extract(?1,'$.repo'),json_extract(?1,'$.clone') WHERE json_extract(?1,'$.clone') IS NOT NULL ON CONFLICT(path) DO UPDATE SET clone=excluded.clone", &.{bytes});
     }
-    try db.exec("INSERT INTO events(time,repo,branch,commit_hash,actor,summary) SELECT time,repo,branch,commit_hash,'unclaimed',summary FROM captured_commits WHERE true ORDER BY time,rowid ON CONFLICT(repo,commit_hash) DO NOTHING");
+    try db.exec("INSERT INTO events(time,repo,branch,commit_hash,actor,summary) SELECT time,repo,branch,commit_hash,'unclaimed',summary FROM captured_commits AS n WHERE NOT EXISTS (SELECT 1 FROM events AS e WHERE e.commit_hash=n.commit_hash AND coalesce((SELECT clone FROM clones WHERE path=e.repo),e.repo)=coalesce((SELECT clone FROM clones WHERE path=n.repo),n.repo)) ORDER BY time,rowid ON CONFLICT(repo,commit_hash) DO NOTHING");
     // The queue is acknowledged only after the rows survive a process exit.
     try db.exec("COMMIT");
     for (names.items) |name| dir.deleteFile(c.io, name) catch |err| switch (err) {
