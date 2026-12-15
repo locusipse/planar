@@ -8,7 +8,7 @@ them from this repository.
 - Zig, at the version pinned in [.zig-version](.zig-version), for the
   standalone CLI (`make native`).
 - Python 3.12 or newer for the Python CLI in `ledger/`.
-- Git, for commit capture and its tests.
+- Git, for the repository scan, commit capture and their tests.
 - The linters the native checks run (SQLFluff, Zig fmt and ZLint), and the
   `sqlx` command-line tool for `make sqlx-test`; see the
   [routing table](AGENTS.md#context-routing-table).

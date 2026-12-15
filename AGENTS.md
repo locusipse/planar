@@ -43,10 +43,12 @@ Register every new top-level doc in this table or from a linked document.
 
 ## Repository layout
 
-- `ledger/` contains the standalone CLI, store, Git hook, migration reader and tests.
+- `ledger/` contains the standalone CLI, store, the repository scan and facts
+  (`observe.py`), Git hook, migration reader and tests.
 - `native/` is the Zig executable: `main.zig` (the command tree and running
   it), `handlers/<domain>/` (one file per verb), `context.zig`,
-  `session.zig`, `output.zig`, and the domain code. `build.zig` and
+  `session.zig`, `output.zig`, and the domain code, among it the scan and
+  facts (`observe.zig`, `handlers/observe/`). `build.zig` and
   `build.zig.zon` build it.
 - `extern/etcli-zig` is a git submodule: etcli, the argument parser. Run
   `git submodule update --init` once after cloning, before `make native`.

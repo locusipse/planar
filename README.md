@@ -5,9 +5,10 @@
 Planar is the ledger of in-flight work. It records who holds each piece of
 work and the context another person or agent needs to pick it up. It ships a
 standalone command-line program, a Python command-line program over the same
-SQLite database, a scan that reads commits from the Git repositories you
-track (with an optional Git hook as a faster path), and the planar plugin:
-skills for Claude Code and Codex over the command line.
+SQLite database, a Git hook that captures commits, and the planar plugin:
+skills for Claude Code and Codex over the command line. Unreleased: a scan
+that reads commits from the Git repositories you track, so a commit needs no
+hook, and facts with drift.
 
 ## Status
 
@@ -17,6 +18,11 @@ for macOS on Apple silicon and Linux on ARM64; other hosts build it from
 source. The Python CLI in `ledger/` and the standalone CLI read and write the
 same ledger, import and restore workspace exports, and hand authority over
 between ledger homes.
+
+Status (2026-12-15): the repository scan, `repo`, `sync`, `fact` and `facts`
+(see [Tracking repositories and facts](#tracking-repositories-and-facts))
+are on the default branch and not in 0.1.0-native.8; they ship in the next
+release after it. Build from source (`make native`) to use them now.
 
 The planar plugin (`plugins/planar/`) gives agents skills over the CLI. Its
 skills are checked by model-free tests (`make plugin-test`), and live runs on
@@ -72,6 +78,8 @@ writes, commit attribution, exports and the read-only snapshot reader.
 
 ## Tracking repositories and facts
 
+Unreleased: not in 0.1.0-native.8; see the Status above.
+
 The ledger finds commits by reading Git; it needs no hook. Tell it which
 repositories to read, then scan:
 
@@ -90,7 +98,9 @@ so a commit made after `repo add` is seen by the next scan. Each scan records, f
 moved, the commits reachable from the head and from no head the previous scan
 saw, oldest first, with the branch, subject and commit time, and the worktree
 that has the branch checked out (otherwise the clone). Merge commits GitHub
-made (committer `noreply@github.com`) are skipped, and a commit already
+made (committer `noreply@github.com` and more than one parent) are skipped;
+a commit with that committer and one parent, made in GitHub's web editor, is
+recorded, and a commit already
 recorded by a scan, a hook or `record-commit` is never recorded twice: a
 commit is recorded once per clone, whatever worktree path a record carries. A
 branch made and deleted between two scans is not seen.
@@ -100,9 +110,9 @@ no document and asks no forge; the tools that know a fact record it.
 
 ```sh
 planar fact set repo/example/visibility public --source github --observed
-planar fact set repo/example/visibility private --source workspace.toml
+planar fact set repo/example/visibility private --source settings.toml
 planar facts --drift                # keys whose sources disagree
-planar fact unset repo/example/visibility --source workspace.toml
+planar fact unset repo/example/visibility --source settings.toml
 ```
 
 `--observed` marks a source that observes the thing itself; without it the

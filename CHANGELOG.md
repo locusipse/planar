@@ -10,7 +10,8 @@ What changed in each release of Planar, newest first.
   local branches that moved since the previous scan, with branch, subject,
   commit time and the worktree that has the branch checked out. `repo add`
   notes the branch heads as the baseline and records nothing; merge commits
-  made by GitHub are skipped; a commit is recorded once per clone, so one a
+  made by GitHub (committer `noreply@github.com`, more than one parent) are
+  skipped, while a one-parent commit by that committer is recorded; a commit is recorded once per clone, so one a
   scan, a hook or `record-commit` already recorded is not recorded again. Hooks and
   `setup-hooks` keep working as an optional fast path.
 - Add facts: `fact set KEY VALUE --source NAME [--observed]`, `fact unset`
