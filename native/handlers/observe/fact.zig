@@ -46,7 +46,7 @@ pub const unset = struct {
             .{ .name = "key", .desc = "What the fact is about" },
         },
         .doc = .{ .examples = &.{
-            .{ .command = "planar --directory .ledger fact unset repo/example/visibility --source workspace.toml" },
+            .{ .command = "planar --directory .ledger fact unset repo/example/visibility --source settings.toml" },
         } },
     };
 
@@ -66,5 +66,5 @@ test "fact parses its examples" {
     try std.testing.expectEqualStrings("github", put.source);
     try std.testing.expect(put.observed);
     const drop = try handlers.parseExample(unset.cmd, 0, .fact_unset);
-    try std.testing.expectEqualStrings("workspace.toml", drop.source);
+    try std.testing.expectEqualStrings("settings.toml", drop.source);
 }

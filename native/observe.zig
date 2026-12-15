@@ -7,9 +7,10 @@ const capture = @import("capture.zig");
 const Context = capture.Context;
 const Db = @import("sqlite.zig").Db;
 
-/// Merge commits that GitHub makes carry this committer; they are not work.
+/// Merge commits that GitHub makes carry this committer; they are not work. A
+/// commit with one parent and this committer (the web editor) is.
 const github_committer = "noreply@github.com";
-const log_format = "--format=%H%x09%ct%x09%ce%x09%s";
+const log_format = "--format=%H%x09%ct%x09%ce%x09%P%x09%s";
 
 const record_commits = @embedFile("record_commits.sql");
 const facts_query = @embedFile("facts.sql");
@@ -81,7 +82,7 @@ fn checkouts(c: Context, clone: []const u8) !std.StringHashMapUnmanaged([]const 
     return where;
 }
 
-const Commit = struct { hash: []const u8, time: i64, committer: []const u8, subject: []const u8 };
+const Commit = struct { hash: []const u8, time: i64, committer: []const u8, merge: bool, subject: []const u8 };
 
 fn log(c: Context, clone: []const u8, head: []const u8, seen: []const []const u8) ![]const u8 {
     var argv: std.ArrayList([]const u8) = .empty;
@@ -109,7 +110,8 @@ fn newCommits(c: Context, clone: []const u8, head: []const u8, seen: []const []c
         const hash = fields.next() orelse continue;
         const stamp = fields.next() orelse continue;
         const committer = fields.next() orelse continue;
-        try commits.append(c.a, .{ .hash = hash, .time = try std.fmt.parseInt(i64, stamp, 10), .committer = committer, .subject = fields.rest() });
+        const parents = fields.next() orelse continue;
+        try commits.append(c.a, .{ .hash = hash, .time = try std.fmt.parseInt(i64, stamp, 10), .committer = committer, .merge = std.mem.indexOfScalar(u8, parents, ' ') != null, .subject = fields.rest() });
     }
     return commits.items;
 }
@@ -137,7 +139,7 @@ fn scanOne(c: Context, db: Db, clone: []const u8, scanned: bool) !Result {
             } else true;
             if (!moved) continue;
             for (try newCommits(c, clone, head[1], seen)) |commit| {
-                if (known.contains(commit.hash) or std.mem.eql(u8, commit.committer, github_committer)) continue;
+                if (known.contains(commit.hash) or (commit.merge and std.mem.eql(u8, commit.committer, github_committer))) continue;
                 try known.put(c.a, commit.hash, {});
                 try rows.append(c.a, .{ .hash = commit.hash, .time = commit.time, .subject = commit.subject, .branch = head[0], .repo = where.get(head[0]) orelse clone });
             }

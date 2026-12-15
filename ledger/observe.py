@@ -8,9 +8,10 @@ import subprocess
 import capture
 import store
 
-# Merge commits that GitHub makes carry this committer; they are not work.
+# Merge commits that GitHub makes carry this committer; they are not work. A
+# commit with one parent and this committer (the web editor) is.
 GITHUB_COMMITTER = "noreply@github.com"
-FORMAT = "--format=%H%x09%ct%x09%ce%x09%s"
+FORMAT = "--format=%H%x09%ct%x09%ce%x09%P%x09%s"
 GIT_TIMEOUT = 120
 
 RECORD_COMMITS = """
@@ -114,8 +115,9 @@ def new_commits(clone, head, seen):
                                                     "--quiet", s + "^{commit}")])
     commits = []
     for line in out.splitlines():
-        sha, stamp, committer, subject = line.split("\t", 3)
-        commits.append(dict(hash=sha, time=int(stamp), committer=committer, subject=subject))
+        sha, stamp, committer, parents, subject = line.split("\t", 4)
+        commits.append(dict(hash=sha, time=int(stamp), committer=committer,
+                            merge=len(parents.split()) > 1, subject=subject))
     return commits
 
 
@@ -144,7 +146,7 @@ def scan_one(db, clone, scanned):
             if previous.get(branch) == heads[branch]:
                 continue
             for commit in new_commits(clone, heads[branch], seen):
-                if commit["hash"] in known or commit["committer"] == GITHUB_COMMITTER:
+                if commit["hash"] in known or (commit["merge"] and commit["committer"] == GITHUB_COMMITTER):
                     continue
                 known.add(commit["hash"])
                 commits.append(dict(commit, branch=branch, repo=where.get(branch, clone)))

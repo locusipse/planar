@@ -63,7 +63,7 @@ class Orient(unittest.TestCase):
             self.assertEqual(support.run(ledger, args).returncode, 0)
         support.git(self.fixture.repo, "commit", "-q", "--allow-empty", "-m", "second commit")
         sha = support.git(self.fixture.repo, "rev-parse", "HEAD")
-        for args in (["fact", "set", "repo/x/visibility", "private", "--source", "workspace.toml"],
+        for args in (["fact", "set", "repo/x/visibility", "private", "--source", "settings.toml"],
                      ["fact", "set", "repo/x/visibility", "public", "--source", "github", "--observed"]):
             self.assertEqual(support.run(ledger, args).returncode, 0)
         items_before = run_line(ledger, "planar list --all")

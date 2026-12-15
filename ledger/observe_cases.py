@@ -175,11 +175,23 @@ class ObserveCases:
         self.run_cli("sync")
         self.assertEqual([e["summary"] for e in self.unclaimed()], ["hook and scan"])
 
-    def test_a_github_merge_commit_is_skipped(self):
+    def test_a_merge_commit_made_by_github_is_skipped(self):
         self.tracked()
         self.run_cli("sync")
-        self.commit("merged on the forge", committer="noreply@github.com")
-        sha = self.commit("made here")
+        git(self.repo, "checkout", "-q", "-b", "topic")
+        work = self.commit("work on the topic")
+        git(self.repo, "checkout", "-q", "main")
+        git(self.repo, "merge", "-q", "--no-ff", "-m", "Merge pull request", "topic",
+            committer="noreply@github.com")
+        merge = git(self.repo, "rev-parse", "HEAD")
+        self.assertEqual(len(git(self.repo, "rev-list", "--parents", "-1", merge).split()), 3)
+        self.assertEqual(self.run_cli("sync")["recorded"], 1)
+        self.assertEqual([e["commit_hash"] for e in self.unclaimed()], [work])
+
+    def test_a_single_parent_commit_by_github_is_recorded(self):
+        self.tracked()
+        self.run_cli("sync")
+        sha = self.commit("edited in the web editor", committer="noreply@github.com")
         self.assertEqual(self.run_cli("sync")["recorded"], 1)
         self.assertEqual([e["commit_hash"] for e in self.unclaimed()], [sha])
 
@@ -254,7 +266,7 @@ class ObserveCases:
         self.assertFalse(marker.exists())
 
     def test_facts_set_replace_unset_and_drift(self):
-        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "workspace.toml")
+        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "settings.toml")
         (entry,) = self.run_cli("facts")["facts"]
         self.assertFalse(entry["drift"])
         self.assertEqual(self.run_cli("facts", "--drift")["facts"], [])
@@ -265,34 +277,34 @@ class ObserveCases:
         sources = {s["source"]: s for s in listed[0]["sources"]}
         self.assertEqual(
             {name: (s["value"], s["observed"]) for name, s in sources.items()},
-            {"workspace.toml": ("private", False), "github": ("public", True)},
+            {"settings.toml": ("private", False), "github": ("public", True)},
         )
         self.assertTrue(all(s["set"] for s in sources.values()))
         self.assertEqual(len(self.run_cli("facts")["facts"]), 2)
         self.assertEqual([e["key"] for e in self.run_cli("facts", "repo/x/default")["facts"]],
                          ["repo/x/default"])
         # A source's value is replaced; the same value keeps its set time.
-        self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "workspace.toml")
+        self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "settings.toml")
         self.assertEqual(self.run_cli("facts", "--drift")["facts"], [])
         before = self.run_cli("facts", "repo/x/visibility")["facts"][0]["sources"]
-        self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "workspace.toml")
+        self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "settings.toml")
         self.assertEqual(self.run_cli("facts", "repo/x/visibility")["facts"][0]["sources"], before)
-        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "workspace.toml")
+        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "settings.toml")
         self.assertEqual(len(self.run_cli("facts", "--drift")["facts"]), 1)
-        self.run_cli("fact", "unset", "repo/x/visibility", "--source", "workspace.toml")
+        self.run_cli("fact", "unset", "repo/x/visibility", "--source", "settings.toml")
         self.assertEqual(self.run_cli("facts", "--drift")["facts"], [])
-        self.run_cli("fact", "unset", "repo/x/visibility", "--source", "workspace.toml", fail=True)
+        self.run_cli("fact", "unset", "repo/x/visibility", "--source", "settings.toml", fail=True)
         self.run_cli("fact", "set", "", "v", "--source", "s", fail=True)
 
     def test_orient_lists_drift_and_changes_no_work_item(self):
         self.run_cli("new", "Item", "--next", "go")
         before = self.run_cli("list", "--all")
         self.assertEqual(self.run_cli("orient", "--offline")["drift"], [])
-        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "workspace.toml")
+        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "settings.toml")
         self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "github", "--observed")
         (entry,) = self.run_cli("orient", "--offline")["drift"]
         self.assertEqual(entry["key"], "repo/x/visibility")
-        self.assertEqual({s["source"] for s in entry["sources"]}, {"workspace.toml", "github"})
+        self.assertEqual({s["source"] for s in entry["sources"]}, {"settings.toml", "github"})
         self.assertEqual(self.run_cli("list", "--all"), before)
 
     def test_export_is_unchanged_by_tracking_and_facts(self):
