@@ -1,10 +1,13 @@
-//! The `orient` verb: local work, problems and recent history, with the
-//! state of open pull requests unless `--offline`.
+//! The `orient` verb: scan the tracked repositories for new commits, then
+//! show local work, problems, recent history and drifting facts, with the
+//! state of open pull requests unless `--offline`. The scan reads only local
+//! Git; `--offline` leaves out only the GitHub questions.
 const std = @import("std");
 const cli = @import("cli");
 const Context = @import("../../context.zig").Context;
 const session = @import("../../session.zig");
 const output = @import("../../output.zig");
+const observe = @import("../../observe.zig");
 const handlers = @import("../../handlers.zig");
 
 pub const cmd: cli.Cmd = .{
@@ -28,12 +31,16 @@ pub fn run(ctx: *Context, args: anytype) !void {
     const p = try session.paths(ctx.*, args.directory, args.database);
     const db = try session.open(ctx.*, p, false);
     defer db.close();
-    try session.drain(ctx.*, db, p, false);
+    try session.drain(ctx.*, db, p, true);
+    const scanned = try observe.scan(ctx.c, db, null);
+    const drift = try observe.facts(ctx.c, db, null, true);
     const events = try std.fmt.allocPrint(ctx.c.a, "{d}", .{args.events});
     const result = try db.scalar(ctx.c.a, @embedFile("../../rows.sql") ++ @embedFile("../../orient.sql"), &.{ p.file, events });
     try db.exec("COMMIT");
     var parsed = try std.json.parseFromSlice(std.json.Value, ctx.c.a, result, .{});
     if (!args.offline) try @import("../../view.zig").checkPrs(ctx.c, &parsed.value);
+    try @import("../../view.zig").scanProblems(ctx.c, &parsed.value, scanned);
+    try parsed.value.object.put(ctx.c.a, "drift", (try std.json.parseFromSlice(std.json.Value, ctx.c.a, drift, .{})).value);
     try output.rows(ctx.*, args.json, parsed.value);
 }
 

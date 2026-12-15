@@ -6,6 +6,7 @@ const std = @import("std");
 const cli = @import("cli");
 const main = @import("main.zig");
 const Context = @import("context.zig").Context;
+const session = @import("session.zig");
 
 /// A temporary directory, an arena and a context writing into a buffer.
 const Harness = struct {
@@ -182,4 +183,63 @@ test "output: list and history print text through the context's writer" {
     const history = try h.text("a", &.{ "history", "--item", "1" });
     try std.testing.expect(std.mem.indexOf(u8, history, "Events\n") != null);
     try std.testing.expect(std.mem.indexOf(u8, history, " claude #1 Reviewed") != null);
+}
+
+test "facts: set replaces a source's value, drift lists the disagreement, unset removes it" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    _ = try h.run("a", &.{ "fact", "set", "repo/x/visibility", "private", "--source", "workspace.toml" });
+    try std.testing.expectEqual(0, field(try h.json("a", &.{ "facts", "--drift" }), "facts").array.items.len);
+    _ = try h.run("a", &.{ "fact", "set", "repo/x/visibility", "public", "--source", "github", "--observed" });
+    const drifting = field(try h.json("a", &.{ "facts", "--drift" }), "facts").array.items;
+    try std.testing.expectEqual(1, drifting.len);
+    const sources = field(drifting[0], "sources").array.items;
+    try std.testing.expectEqual(2, sources.len);
+    try std.testing.expectEqualStrings("github", field(sources[0], "source").string);
+    try std.testing.expect(field(sources[0], "observed").bool);
+    try std.testing.expect(!field(sources[1], "observed").bool);
+    const orient = try h.json("a", &.{ "orient", "--offline" });
+    try std.testing.expectEqual(1, field(orient, "drift").array.items.len);
+    const text = try h.text("a", &.{ "facts", "repo/x/visibility" });
+    try std.testing.expect(std.mem.startsWith(u8, text, "repo/x/visibility (drift)\n  github (observed): public (set "));
+    _ = try h.run("a", &.{ "fact", "set", "repo/x/visibility", "public", "--source", "workspace.toml" });
+    try std.testing.expectEqual(0, field(try h.json("a", &.{ "facts", "--drift" }), "facts").array.items.len);
+    _ = try h.run("a", &.{ "fact", "unset", "repo/x/visibility", "--source", "github" });
+    try std.testing.expectEqual(1, field(field(try h.json("a", &.{"facts"}), "facts").array.items[0], "sources").array.items.len);
+    try std.testing.expectError(error.NoSuchFact, h.run("a", &.{ "fact", "unset", "repo/x/visibility", "--source", "github" }));
+    try std.testing.expectError(error.EmptyFactName, h.run("a", &.{ "fact", "set", " ", "v", "--source", "s" }));
+}
+
+/// Run `git` in `dir` as a fixed author and committer and return what it printed.
+fn git(h: *Harness, dir: []const u8, committer: []const u8, args: []const []const u8) ![]const u8 {
+    const a = h.arena.allocator();
+    const base: []const []const u8 = &.{ "env", try std.fmt.allocPrint(a, "GIT_COMMITTER_EMAIL={s}", .{committer}), "git", "-C", dir, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false" };
+    return h.ctx.c.child(try std.mem.concat(a, []const u8, &.{ base, args }));
+}
+
+test "scan: the first scan is the baseline, a new commit is recorded once, a GitHub merge is skipped" {
+    var h: Harness = undefined;
+    try h.init();
+    defer h.deinit();
+    const ordinary = "test@example.invalid";
+    try std.Io.Dir.cwd().createDirPath(std.testing.io, h.root);
+    const repo = try session.canonical(h.ctx.c, try h.path("clone"));
+    _ = try git(&h, h.root, ordinary, &.{ "init", "-q", "-b", "main", repo });
+    _ = try git(&h, repo, ordinary, &.{ "commit", "-q", "--allow-empty", "-m", "first" });
+    try std.testing.expectEqualStrings(repo, (try h.json("a", &.{ "repo", "add", repo })).string);
+    const baseline = try h.json("a", &.{"sync"});
+    try std.testing.expectEqual(0, field(baseline, "recorded").integer);
+    try std.testing.expect(field(field(baseline, "repositories").array.items[0], "baseline").bool);
+    _ = try git(&h, repo, ordinary, &.{ "commit", "-q", "--allow-empty", "-m", "second" });
+    const sha = try git(&h, repo, ordinary, &.{ "rev-parse", "HEAD" });
+    _ = try git(&h, repo, "noreply@github.com", &.{ "commit", "-q", "--allow-empty", "-m", "merge on GitHub" });
+    try std.testing.expectEqual(1, field(try h.json("a", &.{"sync"}), "recorded").integer);
+    try std.testing.expectEqual(0, field(try h.json("a", &.{"sync"}), "recorded").integer);
+    const events = field(try h.json("a", &.{ "history", "--unattached" }), "events").array.items;
+    try std.testing.expectEqual(1, events.len);
+    try std.testing.expectEqualStrings(sha, field(events[0], "commit_hash").string);
+    try std.testing.expectEqualStrings("second", field(events[0], "summary").string);
+    try std.testing.expectEqualStrings("main", field(events[0], "branch").string);
+    try std.testing.expectEqualStrings(repo, field(events[0], "repo").string);
 }
