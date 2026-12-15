@@ -1,6 +1,6 @@
 ---
 name: orient
-description: "Planar plugin: finds the CLI and the ledger, runs planar orient, and reports the active and blocked work items with their next steps, the problems and the unclaimed commits, changing nothing in the ledger. Use at the start of a session, or when the operator asks what is in flight or where the last session stopped, as /planar:orient."
+description: "Planar plugin: finds the CLI and the ledger, runs planar orient, and reports the active and blocked work items with their next steps, the problems, the unclaimed commits and the facts whose sources disagree (drift), changing no work item. Use at the start of a session, or when the operator asks what is in flight or where the last session stopped, as /planar:orient."
 ---
 
 # Orient on the ledger
@@ -20,7 +20,10 @@ in full first, and follow it exactly.
 
 ## Rules
 
-- This skill only reads. It runs no command that writes to the ledger.
+- This skill changes no work item and runs no command but `orient`. `orient`
+  first scans the tracked repositories and records the commits it finds
+  there, unclaimed; it reads only local Git, so `--offline` does not skip it.
+- It never edits a document or a fact to resolve drift; it reports.
 - Report from the JSON the CLI prints, never from memory or an earlier
   session.
 
@@ -53,16 +56,20 @@ From the result:
   title, status and next step (`next_step`), and its pull requests.
 - **Problems** (`problems`): each one as the CLI states it, such as a pull
   request merged under an item that is not done, or an item unchanged for
-  days. Say when `pr_check` is false that pull request states were not
-  checked.
+  days, or a tracked repository the scan could not read (kind `scan`). Say
+  when `pr_check` is false that pull request states were not checked.
 - **Unclaimed commits** (`unclaimed_commits`): each with its repository,
   branch, short hash and subject. If any of them was made in this session,
   offer to claim it with `/planar:commit`; never claim one this session did
   not make.
+- **Drift** (`drift`): each key whose sources disagree, with every source,
+  its value, whether it is observed or declared, and when it was set. Say
+  which value the observation gives and which declarations differ; do not
+  change any of them. Say nothing about drift when `drift` is empty.
 - **Recent events** (`events`), only when the operator asked for them.
 
 ## 4. Finish
 
-Nothing is written. Tell the operator the state above in a few lines, and
+No work item changed. Tell the operator the state above in a few lines, and
 the next step of the item they are likely to resume, if one is clear from
 the result; otherwise ask which item they are working on.

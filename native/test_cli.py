@@ -12,6 +12,49 @@ import unittest
 
 BINARY = Path(sys.argv.pop(1)).resolve()
 REFERENCE = Path(__file__).resolve().parents[1] / "ledger" / "planar"
+sys.path.insert(0, str(REFERENCE.parent))
+from observe_cases import ObserveCases  # noqa: E402  (the scenarios shared with the Python CLI)
+
+
+class NativeObserve(ObserveCases, unittest.TestCase):
+    """Repository tracking, the scan and facts, on the executable."""
+
+    def setUp(self):
+        super().setUp()
+        self.env = dict(os.environ)
+        self.directory = self.root / "ledger"
+
+    def run_cli(self, *args, fail=False, program=BINARY):
+        result = subprocess.run([program, "--directory", self.directory, "--json", *map(str, args)],
+                                capture_output=True, text=True, timeout=60, env=self.env)
+        if fail:
+            self.assertNotEqual(result.returncode, 0)
+            return result.stderr
+        self.assertEqual(result.returncode, 0, result.stderr)
+        try:
+            return json.loads(result.stdout) if result.stdout.strip() else None
+        except ValueError:  # setup-hooks prints a line of text
+            return result.stdout
+
+    def test_both_programs_agree_on_scan_facts_and_orient(self):
+        self.tracked()
+        self.run_cli("sync")
+        self.commit("seen by both")
+        sync = self.run_cli("sync", program=REFERENCE)
+        self.assertEqual(sync["recorded"], 1)
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+        self.run_cli("fact", "set", "k/v", "a", "--source", "one", program=REFERENCE)
+        self.run_cli("fact", "set", "k/v", "b", "--source", "two", "--observed")
+        for args in (("facts",), ("facts", "--drift"), ("repo", "list"), ("orient", "--offline")):
+            got, want = (self.run_cli(*args, program=p) for p in (BINARY, REFERENCE))
+            if "at" in got:
+                del got["at"], want["at"]
+            self.assertEqual(got, want)
+        for args in (("facts",), ("repo", "list"), ("sync",), ("orient", "--offline")):
+            text = [subprocess.run([p, "--directory", self.directory, *map(str, args)],
+                                   capture_output=True, text=True, env=self.env).stdout
+                    for p in (BINARY, REFERENCE)]
+            self.assertEqual(text[0], text[1], args)
 
 
 class NativeLedger(unittest.TestCase):
@@ -281,6 +324,10 @@ class NativeLedger(unittest.TestCase):
                 self.assertNotEqual(self.cli("attach", "4", "abc", program=program, cwd=self.root,
                                              check=False).returncode, 0)
 
+    def table(self, path, name):
+        with closing(sqlite3.connect(path)) as db:
+            return db.execute("SELECT name FROM sqlite_schema WHERE name=?", (name,)).fetchone()
+
     def test_embedded_migrations_interoperate_and_refuse_drift(self):
         self.cli("new", "preserve", "--next", "resume", program=REFERENCE)
         path = self.directory / "ledger.db"
@@ -293,10 +340,12 @@ class NativeLedger(unittest.TestCase):
         with closing(sqlite3.connect(path)) as db:
             rows = db.execute("SELECT version,typeof(checksum),length(checksum) "
                               "FROM _sqlx_migrations ORDER BY version").fetchall()
-            self.assertEqual(rows, [(1, "blob", 48), (2, "blob", 48), (3, "blob", 48)])
-        self.cli("migrate", "down")
+            self.assertEqual(rows, [(n, "blob", 48) for n in range(1, 6)])
+        for dropped in (("facts",), ("repository_heads", "repositories"), ("clones",)):
+            self.assertTrue(all(self.table(path, name) for name in dropped))
+            self.cli("migrate", "down")
+            self.assertFalse(any(self.table(path, name) for name in dropped))
         with closing(sqlite3.connect(path)) as db:
-            self.assertFalse(db.execute("SELECT name FROM sqlite_schema WHERE name='clones'").fetchone())
             self.assertTrue(db.execute("SELECT name FROM sqlite_schema WHERE name='claims'").fetchone())
         self.cli("migrate", "down")
         with closing(sqlite3.connect(path)) as db:
@@ -311,7 +360,7 @@ class NativeLedger(unittest.TestCase):
             self.assertNotEqual(self.cli("list", program=executable, check=False).returncode, 0)
         self.assertNotEqual(self.cli("migrate", "down", check=False).returncode, 0)
         with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (3,))
+            self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (5,))
 
     def test_snapshot_retry_across_clients_and_restore_authority(self):
         title = "Café 🧭\n\x7f"

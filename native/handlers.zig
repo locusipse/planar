@@ -15,6 +15,13 @@ pub const ledger = struct {
     pub const migrate = @import("handlers/ledger/migrate.zig");
 };
 
+pub const observe = struct {
+    pub const repo = @import("handlers/observe/repo.zig");
+    pub const sync = @import("handlers/observe/sync.zig");
+    pub const fact = @import("handlers/observe/fact.zig");
+    pub const facts = @import("handlers/observe/facts.zig");
+};
+
 pub const hooks = struct {
     pub const setup_hooks = @import("handlers/hooks/setup_hooks.zig");
     pub const capture_head = @import("handlers/hooks/capture_head.zig");
@@ -75,5 +82,5 @@ pub fn parseExample(comptime cmd: cli.Cmd, comptime index: usize, comptime tag: 
 }
 
 test {
-    inline for (.{ ledger, hooks, work, claims, commits, authority }) |domain| std.testing.refAllDecls(domain);
+    inline for (.{ ledger, observe, hooks, work, claims, commits, authority }) |domain| std.testing.refAllDecls(domain);
 }

@@ -56,6 +56,22 @@ class Orient(unittest.TestCase):
         self.assertEqual([c["commit_hash"] for c in data["unclaimed_commits"]], [self.fixture.commit])
         self.assertEqual(snapshot(ledger, self.fixture.tmp / "after.json"), before)
 
+    def test_orient_scans_tracked_repositories_and_lists_drift(self) -> None:
+        """The scan inside orient records a new commit; drift is listed; no work item changes."""
+        ledger = self.fixture.copy()
+        for args in (["repo", "add", str(self.fixture.repo)], ["sync"]):
+            self.assertEqual(support.run(ledger, args).returncode, 0)
+        support.git(self.fixture.repo, "commit", "-q", "--allow-empty", "-m", "second commit")
+        sha = support.git(self.fixture.repo, "rev-parse", "HEAD")
+        for args in (["fact", "set", "repo/x/visibility", "private", "--source", "settings.toml"],
+                     ["fact", "set", "repo/x/visibility", "public", "--source", "github", "--observed"]):
+            self.assertEqual(support.run(ledger, args).returncode, 0)
+        items_before = run_line(ledger, "planar list --all")
+        data = run_line(ledger, skill_line("orient", "planar orient --offline"))
+        self.assertIn(sha, [c["commit_hash"] for c in data["unclaimed_commits"]])
+        self.assertEqual([d["key"] for d in data["drift"]], ["repo/x/visibility"])
+        self.assertEqual(run_line(ledger, "planar list --all"), items_before)
+
     def test_every_orient_line_reads_only(self) -> None:
         ledger = self.fixture.copy()
         before = snapshot(ledger, self.fixture.tmp / "before.json")

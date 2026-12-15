@@ -115,6 +115,21 @@ pub fn drain(ctx: Context, db: Db, p: Paths, mutation: bool) !void {
     try capture.drain(ctx.c, db, p.pending, mutation);
 }
 
+/// Open the ledger for a command that writes and drain pending receipts. The
+/// caller commits.
+pub fn openWriting(ctx: Context, directory: ?[]const u8, database: ?[]const u8) !Db {
+    const p = try paths(ctx, directory, database);
+    const db = try open(ctx, p, false);
+    errdefer db.close();
+    try drain(ctx, db, p, true);
+    return db;
+}
+
+/// Resolve `path` against the current directory and its symlinked parents.
+pub fn resolvePath(ctx: Context, path: []const u8) ![]const u8 {
+    return canonical(ctx.c, try std.fs.path.resolve(ctx.c.a, &.{ ctx.cwd, path }));
+}
+
 /// Run one work command against the ledger in one transaction: resolve the
 /// ledger, check a transfer packet's destination, open the ledger, drain
 /// receipts, execute and commit, then write a transfer's packet. Returns the

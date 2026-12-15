@@ -4,6 +4,26 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- The ledger reads Git itself (P-186). `repo add`, `repo remove` and `repo
+  list` choose the repositories to track; `sync [--repo PATH]` and the start
+  of every `orient` (also `--offline`) scan them and record the commits on
+  local branches that moved since the previous scan, with branch, subject,
+  commit time and the worktree that has the branch checked out. `repo add`
+  notes the branch heads as the baseline and records nothing; merge commits
+  made by GitHub (committer `noreply@github.com`, more than one parent) are
+  skipped, while a one-parent commit by that committer is recorded; a commit is recorded once per clone, so one a
+  scan, a hook or `record-commit` already recorded is not recorded again. Hooks and
+  `setup-hooks` keep working as an optional fast path.
+- Add facts: `fact set KEY VALUE --source NAME [--observed]`, `fact unset`
+  and `facts [KEY] [--drift]` record what each source says about a key and
+  list the keys whose sources disagree. `orient` reports those keys in a
+  drift section (`drift` in its JSON) and lists a tracked repository it could
+  not read among its problems. Planar edits no document and no fact to
+  resolve drift.
+- Add migrations 0004 (`repositories`, `repository_heads`) and 0005
+  (`facts`). `export` is unchanged: the new tables are machine-local and
+  stay out of the workspace's version 1 format.
+
 ## v0.1.0-native.8 (2026-12-14)
 
 - `attribute` and `attach` find a recorded commit by its hash, from its clone

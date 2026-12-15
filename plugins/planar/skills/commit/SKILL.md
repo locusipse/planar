@@ -1,6 +1,6 @@
 ---
 name: commit
-description: "Planar plugin: right after the session makes a commit, reads its full hash, branch and subject from git, records it in the ledger with planar record-commit (a no-op when a hook already did), then attributes it to this host's actor and attaches it to a work item with planar attribute, optionally setting the item's next step. Refuses a commit the session did not make. Use right after every commit, or when the operator asks to claim a commit, as /planar:commit."
+description: "Planar plugin: right after the session makes a commit, reads its full hash, branch and subject from git, records it in the ledger with planar record-commit (a no-op when a hook or the ledger's scan already recorded it), then attributes it to this host's actor and attaches it to a work item with planar attribute, optionally setting the item's next step. Refuses a commit the session did not make. Use right after every commit, or when the operator asks to claim a commit, as /planar:commit."
 ---
 
 # Claim a commit
@@ -56,8 +56,8 @@ hash is not the commit this session just made, stop and say so.
 
 ## 4. Record it
 
-Record the commit, whether or not a hook did: recording the same commit
-again adds nothing. On a branch:
+Record the commit, whether or not a hook or the ledger's scan of tracked
+repositories already did: recording the same commit again adds nothing. On a branch:
 
 ```sh
 planar record-commit --repo <REPO> --commit <COMMIT> --branch <BRANCH> --subject <SUBJECT>

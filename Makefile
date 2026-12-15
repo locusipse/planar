@@ -64,7 +64,7 @@ zig-lint: check-zig
 sql-lint:
 	cd migrations && $(SQLFLUFF) lint .
 	cd ledger && $(SQLFLUFF) lint sqlx.sql
-	cd native && $(SQLFLUFF) lint export.sql packet.sql
+	cd native && $(SQLFLUFF) lint export.sql packet.sql facts.sql record_commits.sql
 	cd native && cat rows.sql orient.sql | $(SQLFLUFF) lint --stdin-filename orientation.sql -
 check-zig-latest: check-zig
 	python3 native/check_zig_release.py

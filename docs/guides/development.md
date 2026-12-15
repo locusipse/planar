@@ -9,7 +9,19 @@ Run commands from the repository root or the worktree containing the Makefile.
 
 ## Ledger
 
-Run `make ledger-test` for the work ledger and Git hook integration.
+Run `make ledger-test` for the work ledger, the repository scan, facts and
+Git hook integration.
+
+The scan and facts scenarios are written once, in `ledger/observe_cases.py`.
+`ledger/test_observe.py` runs them on the Python CLI, and `native/test_cli.py`
+(`make native-test`) on the executable, next to a check that both CLIs print
+the same JSON and text. Each scenario makes its own Git repositories in a
+temporary directory and needs only `git`; none calls the network. The
+native handler tests in `native/handlers_test.zig` cover facts and the scan on
+a temporary ledger.
+
+Schema changes are new migration pairs in `migrations/`; `make sqlx-test`
+applies and reverts them with `sqlx` and the executable.
 
 ## The planar plugin
 
