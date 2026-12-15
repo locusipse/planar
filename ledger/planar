@@ -31,6 +31,7 @@ def arguments():
     cmd.add_parser("export").add_argument("--out", type=Path)
     view = cmd.add_parser("orient")
     view.add_argument("--offline", action="store_true")
+    view.add_argument("--no-scan", action="store_true")
     view.add_argument("--events", type=int, default=10)
     history = cmd.add_parser("history")
     group = history.add_mutually_exclusive_group()
@@ -243,7 +244,7 @@ def run(args):
         if cmd == "facts":
             return dict(facts=observe.facts(db, args.key, args.drift))
         if cmd == "orient":
-            scanned = observe.scan(db)
+            scanned = [] if args.no_scan else observe.scan(db)
             drift = observe.facts(db, drift_only=True)
         if cmd == "home":
             return transfer.identity(db)

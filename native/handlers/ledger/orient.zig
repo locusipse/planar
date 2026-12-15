@@ -1,7 +1,8 @@
 //! The `orient` verb: scan the tracked repositories for new commits, then
 //! show local work, problems, recent history and drifting facts, with the
 //! state of open pull requests unless `--offline`. The scan reads only local
-//! Git; `--offline` leaves out only the GitHub questions.
+//! Git; `--offline` leaves out only the GitHub questions, and `--no-scan`
+//! skips the scan for a caller that has just run `sync`.
 const std = @import("std");
 const cli = @import("cli");
 const Context = @import("../../context.zig").Context;
@@ -15,6 +16,7 @@ pub const cmd: cli.Cmd = .{
     .desc = "Show local work, problems and recent history",
     .flags = &.{
         .{ .long = "--offline", .kind = .bool, .default = .{ .bool = false }, .desc = "Do not ask GitHub for the state of pull requests" },
+        .{ .long = "--no-scan", .kind = .bool, .default = .{ .bool = false }, .desc = "Do not scan the tracked repositories; for a caller that has just run sync" },
         .{ .long = "--events", .kind = .int, .default = .{ .int = 10 }, .value_name = "N", .validator = eventCount, .desc = "How many recent events to show" },
     },
     .doc = .{ .examples = &.{
@@ -32,7 +34,7 @@ pub fn run(ctx: *Context, args: anytype) !void {
     const db = try session.open(ctx.*, p, false);
     defer db.close();
     try session.drain(ctx.*, db, p, true);
-    const scanned = try observe.scan(ctx.c, db, null);
+    const scanned = if (args.no_scan) &.{} else try observe.scan(ctx.c, db, null);
     const drift = try observe.facts(ctx.c, db, null, true);
     const events = try std.fmt.allocPrint(ctx.c.a, "{d}", .{args.events});
     const result = try db.scalar(ctx.c.a, @embedFile("../../rows.sql") ++ @embedFile("../../orient.sql"), &.{ p.file, events });
