@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+## v0.1.0-native.9 (2026-12-15)
+
 - The ledger reads Git itself (P-186). `repo add`, `repo remove` and `repo
   list` choose the repositories to track; `sync [--repo PATH]` and the start
   of every `orient` (also `--offline`) scan them and record the commits on

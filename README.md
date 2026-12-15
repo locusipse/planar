@@ -6,23 +6,21 @@ Planar is the ledger of in-flight work. It records who holds each piece of
 work and the context another person or agent needs to pick it up. It ships a
 standalone command-line program, a Python command-line program over the same
 SQLite database, a Git hook that captures commits, and the planar plugin:
-skills for Claude Code and Codex over the command line. Unreleased: a scan
-that reads commits from the Git repositories you track, so a commit needs no
-hook, and facts with drift.
+skills for Claude Code and Codex over the command line. It reads commits
+from the Git repositories you track, so a commit needs no hook, and records
+facts from their sources and reports where they disagree.
 
 ## Status
 
-Status (2026-12-14): the standalone CLI is published as release
-[0.1.0-native.8](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.8)
+Status (2026-12-15): the standalone CLI is published as release
+[0.1.0-native.9](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.9)
 for macOS on Apple silicon and Linux on ARM64; other hosts build it from
 source. The Python CLI in `ledger/` and the standalone CLI read and write the
 same ledger, import and restore workspace exports, and hand authority over
 between ledger homes.
 
-Status (2026-12-15): the repository scan, `repo`, `sync`, `fact` and `facts`
-(see [Tracking repositories and facts](#tracking-repositories-and-facts))
-are on the default branch and not in 0.1.0-native.8; they ship in the next
-release after it. Build from source (`make native`) to use them now.
+Since 0.1.0-native.9 the ledger scans the repositories you track and keeps
+facts with drift ([Tracking repositories and facts](#tracking-repositories-and-facts)).
 
 The planar plugin (`plugins/planar/`) gives agents skills over the CLI. Its
 skills are checked by model-free tests (`make plugin-test`), and live runs on
@@ -35,7 +33,7 @@ branch (ADR 0013). Their last versions are at the tags
 ## Getting started
 
 Download the executable for your host and `SHA256SUMS` from the
-[0.1.0-native.8 release](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.8).
+[0.1.0-native.9 release](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.9).
 Run the matching command in your download directory and compare its output
 with the entry for that filename in `SHA256SUMS`.
 
@@ -77,8 +75,6 @@ also start empty. Run `ledger/planar --help` for
 writes, commit attribution, exports and the read-only snapshot reader.
 
 ## Tracking repositories and facts
-
-Unreleased: not in 0.1.0-native.8; see the Status above.
 
 The ledger finds commits by reading Git; it needs no hook. Tell it which
 repositories to read, then scan:
