@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+## v0.1.0-native.10 (2026-12-15)
+
 - Make the scan cheap (P-186). A repository whose branch heads did not move
   since the previous scan costs one Git process, the read of its branch heads
   (it cost two); a repository that moved costs three however many branches
