@@ -12,6 +12,7 @@ import tempfile
 
 import ownership
 import capture
+import observe
 import snapshot
 import store
 import transfer
@@ -68,6 +69,25 @@ def arguments():
         if command == "attribute":
             sub.add_argument("--actor", required=True)
             sub.add_argument("--next")
+    repo = cmd.add_parser("repo")
+    action = repo.add_subparsers(dest="action", required=True)
+    for name in ("add", "remove"):
+        action.add_parser(name).add_argument("path", type=Path)
+    action.add_parser("list")
+    cmd.add_parser("sync").add_argument("--repo", type=Path)
+    fact = cmd.add_parser("fact")
+    action = fact.add_subparsers(dest="action", required=True)
+    put = action.add_parser("set")
+    put.add_argument("key")
+    put.add_argument("value")
+    put.add_argument("--source", required=True)
+    put.add_argument("--observed", action="store_true")
+    drop = action.add_parser("unset")
+    drop.add_argument("key")
+    drop.add_argument("--source", required=True)
+    listing = cmd.add_parser("facts")
+    listing.add_argument("key", nargs="?")
+    listing.add_argument("--drift", action="store_true")
     setup = cmd.add_parser("setup-hooks")
     setup.add_argument("--repo", type=Path, required=True)
     setup.add_argument("--dry-run", action="store_true")
@@ -209,6 +229,21 @@ def run(args):
             if clone := capture.clone_of(args.repo):
                 capture.record_clone(db, str(args.repo.resolve()), clone)
             return
+        if cmd == "repo":
+            if args.action == "list":
+                return observe.listing(db)
+            return (observe.add if args.action == "add" else observe.remove)(db, args.path)
+        if cmd == "sync":
+            return observe.sync(db, args.repo)
+        if cmd == "fact":
+            if args.action == "set":
+                return observe.set_fact(db, args.key, args.value, args.source, args.observed)
+            return observe.unset_fact(db, args.key, args.source)
+        if cmd == "facts":
+            return dict(facts=observe.facts(db, args.key, args.drift))
+        if cmd == "orient":
+            scanned = observe.scan(db)
+            drift = observe.facts(db, drift_only=True)
         if cmd == "home":
             return transfer.identity(db)
         if cmd == "accept":
@@ -328,7 +363,7 @@ def run(args):
     if args.events < 0:
         raise ValueError("--events must be nonnegative")
     check = not args.offline and snapshot.gh("auth", "status") is not None
-    return snapshot.orient(
+    result = snapshot.orient(
         items,
         events,
         datetime.now(timezone.utc),
@@ -336,11 +371,28 @@ def run(args):
         check,
         database,
     )
+    result["problems"] += observe.scan_problems(scanned)
+    result["drift"] = drift
+    return result
 
 
 def show(result):
     if not isinstance(result, dict):
         print(result)
+        return
+    if "facts" in result:
+        for entry in result["facts"]:
+            observe.print_fact(entry)
+        return
+    if "repositories" in result:
+        for repo in result["repositories"]:
+            if "recorded" in repo:
+                state = repo["error"] or (
+                    "baseline" if repo["baseline"] else f"{repo['recorded']} recorded"
+                )
+                print(f"{repo['clone']}: {state}")
+            else:
+                print(f"{repo['clone']} (added {repo['added']}, scanned {repo['scanned'] or 'never'})")
         return
     if "work_items" not in result:
         print(json.dumps(result, indent=2))
@@ -366,10 +418,13 @@ def show(result):
             else "Problems (pull request states unchecked)"
         )
         for problem in result["problems"]:
-            print(f"#{problem['item']} {problem['detail']}")
+            print(f"#{problem['item']} {problem['detail']}" if problem["item"] else problem["detail"])
         print("Unclaimed commits of the last day")
         for event in result["unclaimed_commits"]:
             snapshot.print_event(event)
+        print("Drift")
+        for entry in result["drift"]:
+            observe.print_fact(entry)
     if "events" in result:
         print("Events")
         for event in result["events"]:

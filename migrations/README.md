@@ -4,7 +4,10 @@ Add the next numbered pair here. Each version has a SQLx
 `NNNN_description.up.sql` and `NNNN_description.down.sql`. The first two
 pairs enroll the existing workspace tables and the ledger authority tables.
 The third, `0003_worktree_clones`, maps the path a commit was recorded under
-to the clone it belongs to.
+to the clone it belongs to. The fourth, `0004_tracked_repositories`, holds the
+repositories the ledger scans and the branch heads their last scan saw; the
+fifth, `0005_facts`, holds the facts that sources state and the drift between
+them. Neither is part of the workspace export, which stays at format version 1.
 They retain existing data when applied to a marked v2 ledger. The legacy
 directory contains the one-time conversion shared by both CLIs for the earlier workspace
 event format. The binary recognizes the original workspace DDL before applying

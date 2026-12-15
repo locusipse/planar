@@ -1,0 +1,267 @@
+"""The scenarios of repository tracking, the scan and facts, run against any
+ledger program: `test_observe.py` runs them on the Python CLI and
+`native/test_cli.py` on the executable. Not collected as tests itself."""
+
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import tempfile
+
+
+def git(repo, *args, committer="test@example.invalid"):
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "Test",
+        "GIT_AUTHOR_EMAIL": "test@example.invalid",
+        "GIT_COMMITTER_NAME": "Test",
+        "GIT_COMMITTER_EMAIL": committer,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+    }
+    out = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                         env=env, check=True)
+    return out.stdout.strip()
+
+
+class ObserveCases:
+    """Mixin for a unittest.TestCase that defines `run_cli(*args, fail=False)`:
+    the program's `--json` output parsed (stderr when it must fail), and `env`."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.repo = self.root / "clone"
+        self.repo.mkdir()
+        git(self.repo, "init", "-q", "-b", "main")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "first")
+
+    def commit(self, subject, repo=None, **kwargs):
+        repo = repo or self.repo
+        git(repo, "commit", "-q", "--allow-empty", "-m", subject, **kwargs)
+        return git(repo, "rev-parse", "HEAD")
+
+    def unclaimed(self):
+        return self.run_cli("orient", "--offline")["unclaimed_commits"]
+
+    def tracked(self):
+        self.assertEqual(self.run_cli("repo", "add", self.repo), str(self.repo))
+
+    def test_repo_add_list_remove(self):
+        self.tracked()
+        self.tracked()
+        (row,) = self.run_cli("repo", "list")["repositories"]
+        self.assertEqual((row["clone"], row["scanned"]), (str(self.repo), None))
+        # A subdirectory names the same clone.
+        (self.repo / "sub").mkdir()
+        self.assertEqual(self.run_cli("repo", "add", self.repo / "sub"), str(self.repo))
+        self.assertEqual(self.run_cli("repo", "remove", self.repo), str(self.repo))
+        self.assertEqual(self.run_cli("repo", "list")["repositories"], [])
+        self.run_cli("repo", "remove", self.repo, fail=True)
+        self.run_cli("repo", "add", self.root, fail=True)
+
+    def test_first_scan_is_the_baseline(self):
+        self.tracked()
+        first = self.run_cli("sync")
+        self.assertEqual(first["recorded"], 0)
+        self.assertTrue(first["repositories"][0]["baseline"])
+        self.assertEqual(self.unclaimed(), [])
+        (row,) = self.run_cli("repo", "list")["repositories"]
+        self.assertIsNotNone(row["scanned"])
+        self.assertFalse(self.run_cli("sync")["repositories"][0]["baseline"])
+
+    def test_a_new_commit_is_recorded_once_with_its_details(self):
+        self.tracked()
+        self.run_cli("sync")
+        sha = self.commit("second\n\nbody")
+        self.assertEqual(self.run_cli("sync")["recorded"], 1)
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+        self.assertEqual(len(self.unclaimed()), 1)
+        (event,) = self.unclaimed()
+        self.assertEqual(
+            (event["commit_hash"], event["repo"], event["branch"], event["summary"], event["actor"]),
+            (sha, str(self.repo), "main", "second", "unclaimed"),
+        )
+        stamp = int(git(self.repo, "log", "-1", "--format=%ct"))
+        self.assertEqual(
+            event["time"],
+            datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        )
+
+    def test_commits_are_recorded_oldest_first_and_unmoved_branches_are_skipped(self):
+        self.tracked()
+        git(self.repo, "branch", "idle")
+        self.run_cli("sync")
+        shas = [self.commit(name) for name in ("a", "b", "c")]
+        self.run_cli("sync")
+        got = sorted(self.unclaimed(), key=lambda e: e["id"])
+        self.assertEqual([e["commit_hash"] for e in got], shas)
+        self.assertEqual({e["branch"] for e in got}, {"main"})
+
+    def test_orient_scans_and_a_second_orient_records_nothing_more(self):
+        self.tracked()
+        self.run_cli("sync")
+        self.commit("by orient")
+        self.assertEqual([e["summary"] for e in self.unclaimed()], ["by orient"])
+        self.assertEqual([e["summary"] for e in self.unclaimed()], ["by orient"])
+
+    def test_a_commit_the_hook_or_record_commit_recorded_is_not_recorded_again(self):
+        self.tracked()
+        self.run_cli("sync")
+        sha = self.commit("hooked")
+        self.run_cli("record-commit", "--repo", self.repo, "--commit", sha, "--branch", "main",
+                     "--subject", "hooked")
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+        self.assertEqual(len(self.unclaimed()), 1)
+
+    def test_a_commit_the_scan_recorded_is_not_recorded_by_the_hook(self):
+        self.tracked()
+        self.run_cli("sync")
+        sha = self.commit("scanned first")
+        self.run_cli("sync")
+        self.run_cli("record-commit", "--repo", self.repo, "--commit", sha, "--branch", "main",
+                     "--subject", "scanned first")
+        self.assertEqual(len(self.unclaimed()), 1)
+
+    def test_a_hook_receipt_and_a_scan_leave_one_record(self):
+        self.tracked()
+        self.run_cli("sync")
+        self.run_cli("setup-hooks", "--repo", self.repo)
+        self.commit("hook and scan")
+        self.run_cli("sync")
+        self.assertEqual([e["summary"] for e in self.unclaimed()], ["hook and scan"])
+
+    def test_a_github_merge_commit_is_skipped(self):
+        self.tracked()
+        self.run_cli("sync")
+        self.commit("merged on the forge", committer="noreply@github.com")
+        sha = self.commit("made here")
+        self.assertEqual(self.run_cli("sync")["recorded"], 1)
+        self.assertEqual([e["commit_hash"] for e in self.unclaimed()], [sha])
+
+    def test_the_worktree_that_has_the_branch_checked_out_is_recorded(self):
+        self.tracked()
+        tree = self.root / "tree"
+        git(self.repo, "worktree", "add", "-q", "-b", "feature", str(tree))
+        self.run_cli("sync")
+        self.commit("in the tree", tree)
+        self.run_cli("sync")
+        (event,) = self.unclaimed()
+        self.assertEqual((event["repo"], event["branch"]), (str(tree), "feature"))
+        # Attributing from the clone finds a commit made in a worktree.
+        self.run_cli("new", "Item", "--next", "go")
+        self.run_cli("attribute", "1", event["commit_hash"], "--repo", self.repo, "--actor", "claude")
+
+    def test_a_branch_without_a_checkout_is_recorded_under_the_clone(self):
+        self.tracked()
+        git(self.repo, "branch", "side")
+        self.run_cli("sync")
+        git(self.repo, "checkout", "-q", "side")
+        sha = self.commit("on side")
+        git(self.repo, "checkout", "-q", "main")
+        self.run_cli("sync")
+        (event,) = self.unclaimed()
+        self.assertEqual((event["commit_hash"], event["repo"], event["branch"]), (sha, str(self.repo), "side"))
+
+    def test_a_new_branch_records_only_its_own_commits(self):
+        self.tracked()
+        self.run_cli("sync")
+        git(self.repo, "checkout", "-q", "-b", "topic")
+        sha = self.commit("on topic")
+        self.run_cli("sync")
+        (event,) = self.unclaimed()
+        self.assertEqual((event["commit_hash"], event["branch"]), (sha, "topic"))
+
+    def test_sync_one_repository_and_an_untracked_one(self):
+        self.tracked()
+        other = self.root / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "main")
+        self.run_cli("sync", "--repo", other, fail=True)
+        self.assertEqual(len(self.run_cli("sync", "--repo", self.repo)["repositories"]), 1)
+
+    def test_a_missing_clone_is_a_problem_and_does_not_stop_orient(self):
+        other = self.root / "other"
+        other.mkdir()
+        git(other, "init", "-q", "-b", "main")
+        git(other, "commit", "-q", "--allow-empty", "-m", "x")
+        self.run_cli("repo", "add", other)
+        self.tracked()
+        self.run_cli("sync")
+        self.commit("still seen")
+        subprocess.run(["rm", "-rf", str(other)], check=True)
+        result = self.run_cli("orient", "--offline")
+        self.assertEqual([e["summary"] for e in result["unclaimed_commits"]], ["still seen"])
+        (problem,) = [p for p in result["problems"] if p["kind"] == "scan"]
+        self.assertIn(str(other), problem["detail"])
+
+    def test_orient_offline_scans_and_asks_nobody(self):
+        marker = self.root / "gh-was-called"
+        fake = self.root / "bin"
+        fake.mkdir()
+        gh = fake / "gh"
+        gh.write_text(f"#!/bin/sh\ntouch '{marker}'\nexit 1\n")
+        gh.chmod(gh.stat().st_mode | stat.S_IXUSR)
+        self.env["PATH"] = f"{fake}{os.pathsep}{os.environ['PATH']}"
+        self.tracked()
+        self.run_cli("sync")
+        self.commit("offline")
+        self.assertEqual([e["summary"] for e in self.unclaimed()], ["offline"])
+        self.assertFalse(marker.exists())
+
+    def test_facts_set_replace_unset_and_drift(self):
+        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "workspace.toml")
+        (entry,) = self.run_cli("facts")["facts"]
+        self.assertFalse(entry["drift"])
+        self.assertEqual(self.run_cli("facts", "--drift")["facts"], [])
+        self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "github", "--observed")
+        self.run_cli("fact", "set", "repo/x/default", "main", "--source", "github", "--observed")
+        listed = self.run_cli("facts", "--drift")["facts"]
+        self.assertEqual([e["key"] for e in listed], ["repo/x/visibility"])
+        sources = {s["source"]: s for s in listed[0]["sources"]}
+        self.assertEqual(
+            {name: (s["value"], s["observed"]) for name, s in sources.items()},
+            {"workspace.toml": ("private", False), "github": ("public", True)},
+        )
+        self.assertTrue(all(s["set"] for s in sources.values()))
+        self.assertEqual(len(self.run_cli("facts")["facts"]), 2)
+        self.assertEqual([e["key"] for e in self.run_cli("facts", "repo/x/default")["facts"]],
+                         ["repo/x/default"])
+        # A source's value is replaced; the same value keeps its set time.
+        self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "workspace.toml")
+        self.assertEqual(self.run_cli("facts", "--drift")["facts"], [])
+        before = self.run_cli("facts", "repo/x/visibility")["facts"][0]["sources"]
+        self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "workspace.toml")
+        self.assertEqual(self.run_cli("facts", "repo/x/visibility")["facts"][0]["sources"], before)
+        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "workspace.toml")
+        self.assertEqual(len(self.run_cli("facts", "--drift")["facts"]), 1)
+        self.run_cli("fact", "unset", "repo/x/visibility", "--source", "workspace.toml")
+        self.assertEqual(self.run_cli("facts", "--drift")["facts"], [])
+        self.run_cli("fact", "unset", "repo/x/visibility", "--source", "workspace.toml", fail=True)
+        self.run_cli("fact", "set", "", "v", "--source", "s", fail=True)
+
+    def test_orient_lists_drift_and_changes_no_work_item(self):
+        self.run_cli("new", "Item", "--next", "go")
+        before = self.run_cli("list", "--all")
+        self.assertEqual(self.run_cli("orient", "--offline")["drift"], [])
+        self.run_cli("fact", "set", "repo/x/visibility", "private", "--source", "workspace.toml")
+        self.run_cli("fact", "set", "repo/x/visibility", "public", "--source", "github", "--observed")
+        (entry,) = self.run_cli("orient", "--offline")["drift"]
+        self.assertEqual(entry["key"], "repo/x/visibility")
+        self.assertEqual({s["source"] for s in entry["sources"]}, {"workspace.toml", "github"})
+        self.assertEqual(self.run_cli("list", "--all"), before)
+
+    def test_export_is_unchanged_by_tracking_and_facts(self):
+        self.tracked()
+        self.run_cli("sync")
+        self.run_cli("fact", "set", "k", "v", "--source", "s")
+        out = self.root / "export.json"
+        self.run_cli("export", "--out", out)
+        self.assertEqual(
+            sorted(json.loads(out.read_text())),
+            ["arrivals", "claims", "departures", "edges", "events", "exported", "links",
+             "parents", "schema_version", "work_items"],
+        )
