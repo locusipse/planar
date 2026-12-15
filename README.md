@@ -5,7 +5,8 @@
 Planar is the ledger of in-flight work. It records who holds each piece of
 work and the context another person or agent needs to pick it up. It ships a
 standalone command-line program, a Python command-line program over the same
-SQLite database, a Git hook that captures commits, and the planar plugin:
+SQLite database, a scan that reads commits from the Git repositories you
+track (with an optional Git hook as a faster path), and the planar plugin:
 skills for Claude Code and Codex over the command line.
 
 ## Status
@@ -55,7 +56,7 @@ Every command names its ledger with `--directory DIR`, `--database FILE` or
 does not.
 
 On Linux, use `planar-aarch64-linux-musl` as the source for `install`.
-The binary includes SQLite. Git capture requires Git. For a source build,
+The binary includes SQLite. Scanning and capture require Git. For a source build,
 run `git submodule update --init` once, then `make native`.
 
 The Python CLI is also available from this checkout with Python 3.12 or newer:
@@ -69,11 +70,55 @@ Choose a private directory outside a tracked working tree. A new ledger can
 also start empty. Run `ledger/planar --help` for
 writes, commit attribution, exports and the read-only snapshot reader.
 
+## Tracking repositories and facts
+
+The ledger finds commits by reading Git; it needs no hook. Tell it which
+repositories to read, then scan:
+
+```sh
+planar repo add ../planar          # any checkout; the ledger keeps its clone
+planar sync                        # scan every tracked repository now
+planar sync --repo ../planar       # scan one
+planar repo list
+planar repo remove ../planar
+```
+
+A scan reads only local Git, so it works offline. `orient` runs it first
+(also with `--offline`, which leaves out only the GitHub questions). The first
+scan of a repository records no commit: it notes the branch heads as the
+starting point. Each later scan records, for every local branch whose head
+moved, the commits reachable from the head and from no head the previous scan
+saw, oldest first, with the branch, subject and commit time, and the worktree
+that has the branch checked out (otherwise the clone). Merge commits GitHub
+made (committer `noreply@github.com`) are skipped, and a commit already
+recorded by a scan, a hook or `record-commit` is never recorded twice. A
+branch made and deleted between two scans is not seen.
+
+The ledger also holds facts: what each source says about a key. Planar reads
+no document and asks no forge; the tools that know a fact record it.
+
+```sh
+planar fact set repo/example/visibility public --source github --observed
+planar fact set repo/example/visibility private --source workspace.toml
+planar facts --drift                # keys whose sources disagree
+planar fact unset repo/example/visibility --source workspace.toml
+```
+
+`--observed` marks a source that observes the thing itself; without it the
+source declares the value. A source's value is replaced by the next `fact
+set`, and keeps its set time while the value stays the same. `facts [KEY]`
+lists every fact with each source, value and set time; `orient` ends its
+report with the drifting keys. Planar never edits a document or a fact to
+resolve drift.
+
+The tracked repositories, the heads of their last scan and the facts are not
+part of `export`, which stays the workspace's version 1 format.
+
 ## Repository layout
 
 | Path | Holds |
 |---|---|
-| `ledger/` | The Python CLI, store, Git hook, migration reader and tests |
+| `ledger/` | The Python CLI, store, repository scan and facts (`observe.py`), Git hook, migration reader and tests |
 | `native/` | The standalone Zig CLI |
 | `migrations/` | The ledger's SQL migrations ([catalog](migrations/README.md)) |
 | `plugins/planar/` | The [planar plugin](plugins/planar/README.md): orient, claim commits, track work items, hand work to another home, search history, all through the CLI |

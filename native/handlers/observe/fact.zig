@@ -18,11 +18,11 @@ pub const set = struct {
             .{ .long = "--observed", .kind = .bool, .default = .{ .bool = false }, .desc = "The source observes the thing itself; without it the source declares the value" },
         },
         .positionals = &.{
-            .{ .name = "key", .desc = "What the fact is about, such as repo/etcli-go/visibility" },
+            .{ .name = "key", .desc = "What the fact is about, such as repo/example/visibility" },
             .{ .name = "value", .desc = "What the source says" },
         },
         .doc = .{ .examples = &.{
-            .{ .command = "planar --directory .ledger fact set repo/etcli-go/visibility public --source github --observed" },
+            .{ .command = "planar --directory .ledger fact set repo/example/visibility public --source github --observed" },
         } },
     };
 
@@ -46,7 +46,7 @@ pub const unset = struct {
             .{ .name = "key", .desc = "What the fact is about" },
         },
         .doc = .{ .examples = &.{
-            .{ .command = "planar --directory .ledger fact unset repo/etcli-go/visibility --source workspace.toml" },
+            .{ .command = "planar --directory .ledger fact unset repo/example/visibility --source workspace.toml" },
         } },
     };
 
@@ -61,7 +61,7 @@ pub const unset = struct {
 
 test "fact parses its examples" {
     const put = try handlers.parseExample(set.cmd, 0, .fact_set);
-    try std.testing.expectEqualStrings("repo/etcli-go/visibility", put.key);
+    try std.testing.expectEqualStrings("repo/example/visibility", put.key);
     try std.testing.expectEqualStrings("public", put.value);
     try std.testing.expectEqualStrings("github", put.source);
     try std.testing.expect(put.observed);
