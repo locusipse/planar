@@ -251,9 +251,15 @@ const max_parallel = 8;
 const Job = struct {
     clone: []const u8,
     scanned: bool,
-    previous: []const Head,
+    /// An error here is this clone's alone, as any other of its scan.
+    previous: anyerror![]const Head,
     read: anyerror!Read = error.NotRead,
 };
+
+/// Record what reading `job` found, or the error that stopped it.
+fn applyJob(c: Context, db: Db, job: Job) !Result {
+    return applyRead(c, db, job.clone, job.scanned, try job.previous, try job.read);
+}
 
 /// Read jobs from `next` on until none is left.
 fn work(c: Context, jobs: []Job, next: *std.atomic.Value(usize)) void {
@@ -261,12 +267,17 @@ fn work(c: Context, jobs: []Job, next: *std.atomic.Value(usize)) void {
         const i = next.fetchAdd(1, .monotonic);
         if (i >= jobs.len) return;
         const job = &jobs[i];
-        job.read = readGit(c, job.clone, job.scanned, job.previous);
+        const previous = job.previous catch |err| {
+            job.read = err;
+            continue;
+        };
+        job.read = readGit(c, job.clone, job.scanned, previous);
     }
 }
 
 /// Read every job, `max_parallel` at a time. Each thread writes only the jobs
-/// it takes, and none opens the database.
+/// it takes, and none opens the database. The threads share `c.a`: `main`'s
+/// arena, which is thread-safe because its backing `page_allocator` is.
 fn readAll(c: Context, jobs: []Job) void {
     var next = std.atomic.Value(usize).init(0);
     var threads: [max_parallel - 1]std.Thread = undefined;
@@ -297,7 +308,7 @@ pub fn scan(c: Context, db: Db, only: ?[]const u8) ![]const Result {
     var jobs: std.ArrayList(Job) = .empty;
     for (tracked) |repo| {
         if (wanted) |clone| if (!std.mem.eql(u8, clone, repo.clone)) continue;
-        try jobs.append(c.a, .{ .clone = repo.clone, .scanned = repo.scanned != null, .previous = try previousHeads(c, db, repo.clone) });
+        try jobs.append(c.a, .{ .clone = repo.clone, .scanned = repo.scanned != null, .previous = previousHeads(c, db, repo.clone) });
     }
     if (jobs.items.len == 0 and only != null) return error.NotTracked;
     // The Git processes run in parallel; the database is written one clone at a time.
@@ -306,7 +317,7 @@ pub fn scan(c: Context, db: Db, only: ?[]const u8) ![]const Result {
     for (jobs.items) |job| {
         // A savepoint keeps a failed scan from leaving half of itself.
         try db.exec("SAVEPOINT scan");
-        const applied = if (job.read) |read| applyRead(c, db, job.clone, job.scanned, job.previous, read) else |err| err;
+        const applied = applyJob(c, db, job);
         if (applied) |result| {
             try db.exec("RELEASE scan");
             try results.append(c.a, result);
