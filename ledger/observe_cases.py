@@ -293,6 +293,81 @@ class ObserveCases:
         self.assertEqual([(e["commit_hash"], e["branch"]) for e in got],
                          [(first, "a"), (second, "b"), (third, "c")])
 
+    def track_clones(self, count):
+        """Track `count` more clones, named so that they sort in this order."""
+        clones = []
+        for i in range(count):
+            clone = self.root / f"many-{i:02}"
+            clone.mkdir()
+            git(clone, "init", "-q", "-b", "main")
+            git(clone, "commit", "-q", "--allow-empty", "-m", f"first in {i}")
+            self.assertEqual(self.run_cli("repo", "add", clone), str(clone))
+            clones.append(clone)
+        return clones
+
+    def slow_git(self):
+        """Put a `git` first on PATH that waits a moment and logs how many of
+        its processes are running when it starts; the log's path."""
+        fake = self.root / "slow-git-bin"
+        fake.mkdir(exist_ok=True)
+        running = self.root / "slow-git-running"
+        running.mkdir(exist_ok=True)
+        log = self.root / "slow-git.log"
+        log.write_text("")
+        real = subprocess.run(["which", "git"], capture_output=True, text=True, check=True).stdout.strip()
+        wrapper = fake / "git"
+        wrapper.write_text(
+            f"#!/bin/sh\n: > '{running}/'$$\nls '{running}' | wc -l >> '{log}'\nsleep 0.2\n"
+            f"rm -f '{running}/'$$\nexec '{real}' \"$@\"\n"
+        )
+        wrapper.chmod(wrapper.stat().st_mode | stat.S_IXUSR)
+        self.env["PATH"] = f"{fake}{os.pathsep}{os.environ['PATH']}"
+        return log
+
+    def most_at_once(self, log):
+        return max(int(line) for line in log.read_text().split())
+
+    def test_a_scan_runs_several_git_processes_at_once(self):
+        self.track_clones(4)
+        log = self.slow_git()
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+        self.assertGreaterEqual(self.most_at_once(log), 2)
+        self.assertLessEqual(self.most_at_once(log), 8)
+
+    def test_a_scan_runs_at_most_eight_git_processes_at_once(self):
+        self.track_clones(12)
+        log = self.slow_git()
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+        self.assertEqual(len(log.read_text().split()), 12)
+        self.assertGreaterEqual(self.most_at_once(log), 2)
+        self.assertLessEqual(self.most_at_once(log), 8)
+
+    def test_repositories_that_moved_together_are_recorded_in_the_order_they_are_tracked(self):
+        clones = self.track_clones(5)
+        # The newest commit is in the first clone tracked: the order of the
+        # events is the order of tracking, not of the commits or of the reads.
+        expected = []
+        for clone in reversed(clones):
+            git(clone, "checkout", "-q", "-b", "side")
+            expected.append((str(clone), self.commit("one", clone), "side"))
+            expected.append((str(clone), self.commit("two", clone), "side"))
+        self.assertEqual(self.run_cli("sync")["recorded"], 10)
+        got = sorted(self.unclaimed(), key=lambda e: e["id"])
+        self.assertEqual([(e["repo"], e["commit_hash"], e["branch"]) for e in got],
+                         sorted(expected, key=lambda e: e[0]))
+        self.assertEqual(self.run_cli("sync")["recorded"], 0)
+
+    def test_a_repository_whose_git_fails_is_reported_and_the_others_are_scanned(self):
+        clones = self.track_clones(4)
+        shas = [self.commit("moved", clone) for clone in clones]
+        subprocess.run(["rm", "-rf", str(clones[1] / ".git")], check=True)
+        sync = self.run_cli("sync")
+        self.assertEqual(sync["recorded"], 3)
+        errors = {r["clone"]: r["error"] for r in sync["repositories"]}
+        self.assertEqual({c for c, e in errors.items() if e}, {str(clones[1])})
+        self.assertEqual(sorted(e["commit_hash"] for e in self.unclaimed()),
+                         sorted(sha for i, sha in enumerate(shas) if i != 1))
+
     def test_orient_without_a_scan_records_nothing_for_a_moved_branch(self):
         self.tracked()
         self.run_cli("sync")

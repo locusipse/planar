@@ -1,5 +1,6 @@
 """Tracked repositories, the scan of their local Git history, and facts."""
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,8 @@ import store
 GITHUB_COMMITTER = "noreply@github.com"
 FORMAT = "--format=%H%x09%ct%x09%ce%x09%P%x09%s"
 GIT_TIMEOUT = 120
+# The most Git processes a scan runs at once: one per clone being read.
+MAX_PARALLEL = 8
 
 RECORD_COMMITS = """
 INSERT INTO events(time, repo, branch, commit_hash, actor, summary)
@@ -152,23 +155,42 @@ def record(db, clone, commits):
     return recorded
 
 
-def scan_one(db, clone, scanned):
-    """Scan one clone. Its branch heads are read with one Git process; when
-    none moved since the previous scan, that is the only one."""
+def previous_heads(db, clone):
+    """The heads the previous scan saw in `clone`."""
+    return dict(db.execute("SELECT branch, head FROM repository_heads WHERE clone = ?", (clone,)))
+
+
+def moved_since(heads, previous):
+    return [b for b in heads if previous.get(b) != heads[b]]
+
+
+def read_git(clone, scanned, previous):
+    """Run the Git processes of one clone's scan, which touch no database, so
+    clones can be read at the same time. Its branch heads are read with one
+    Git process; when none moved since the previous scan, that is the only
+    one. Returns the heads, the worktree by branch and the new commits."""
     heads = branches(clone)
-    previous = dict(db.execute("SELECT branch, head FROM repository_heads WHERE clone = ?", (clone,)))
+    if scanned is not None and heads == previous:
+        return heads, {}, []
+    where = checkouts(clone)
+    moved = moved_since(heads, previous) if scanned is not None else []
+    found = new_commits(clone, sorted({heads[b] for b in moved}), sorted(set(previous.values()))) if moved else []
+    return heads, where, found
+
+
+def apply_read(db, clone, scanned, previous, read):
+    """Record what `read` found in `clone`; only the thread that owns the
+    database runs it."""
+    heads, where, found = read
     if scanned is not None and heads == previous:
         db.execute("UPDATE repositories SET scanned = ? WHERE clone = ?", (store.now(), clone))
         return dict(clone=clone, baseline=False, recorded=0, error=None)
     commits = []
-    where = checkouts(clone)
     # Know each worktree's clone while it exists, for commits recorded after it is gone.
     for path in set(where.values()):
         capture.record_clone(db, path, clone)
     if scanned is not None:
-        moved = [b for b in heads if previous.get(b) != heads[b]]
-        found = new_commits(clone, sorted({heads[b] for b in moved}), sorted(set(previous.values()))) if moved else []
-        for branch, commit in by_branch(found, heads, moved):
+        for branch, commit in by_branch(found, heads, moved_since(heads, previous)):
             if len(commit["parents"]) > 1 and commit["committer"] == GITHUB_COMMITTER:
                 continue
             commits.append(dict(hash=commit["hash"], time=commit["time"], subject=commit["subject"],
@@ -183,10 +205,32 @@ def scan_one(db, clone, scanned):
     return dict(clone=clone, baseline=scanned is None, recorded=recorded, error=None)
 
 
+def scan_one(db, clone, scanned):
+    """Scan one clone."""
+    previous = previous_heads(db, clone)
+    return apply_read(db, clone, scanned, previous, read_git(clone, scanned, previous))
+
+
+def read_all(jobs):
+    """Read every (clone, scanned, previous) job, MAX_PARALLEL at a time; the
+    result of each, or the error that stopped it, in the order of the jobs."""
+
+    def read(job):
+        try:
+            return read_git(*job)
+        except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=MAX_PARALLEL) as pool:
+        return list(pool.map(read, jobs))
+
+
 def scan(db, only=None):
     """Scan every tracked repository, or the clone of `only`.
 
     A repository that cannot be read is reported and does not stop the rest.
+    The Git processes run in parallel; the database is written one clone at a
+    time, in the order the repositories are tracked.
     """
     rows = db.execute("SELECT clone, scanned FROM repositories ORDER BY clone").fetchall()
     if only is not None:
@@ -197,12 +241,16 @@ def scan(db, only=None):
         rows = [r for r in rows if r["clone"] == clone]
         if not rows:
             raise ValueError(f"repository is not tracked: {only}")
+    previous = [previous_heads(db, row["clone"]) for row in rows]
+    reads = read_all([(row["clone"], row["scanned"], before) for row, before in zip(rows, previous)])
     results = []
-    for row in rows:
+    for row, before, read in zip(rows, previous, reads):
         try:
             # A savepoint keeps a failed scan from leaving half of itself.
             db.execute("SAVEPOINT scan")
-            results.append(scan_one(db, row["clone"], row["scanned"]))
+            if isinstance(read, Exception):
+                raise read
+            results.append(apply_read(db, row["clone"], row["scanned"], before, read))
             db.execute("RELEASE scan")
         except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
             db.execute("ROLLBACK TO scan")
