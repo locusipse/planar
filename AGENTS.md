@@ -8,7 +8,7 @@ Planar ships a SQLite-backed work ledger in `ledger/`. Its standalone CLI
 tracks work across sessions and ledger homes. Run `make ledger-test` after
 changing the ledger. The planar plugin in `plugins/planar/` gives Claude Code
 and Codex skills over that CLI; run `make plugin-test` after changing it.
-Planar drives no spec and no orchestration (ADR 0013).
+Planar drives no spec and no orchestration.
 
 The earlier Planar, a command-line tool backed by SQLite, is archived
 read-only at [rdrsss/planar-archive](https://github.com/rdrsss/planar-archive).
@@ -69,12 +69,14 @@ Register every new top-level doc in this table or from a linked document.
 
 - A skill runs only the public `planar` command line. It never opens the
   database, a launcher or a hook.
-- Planar drives no spec and no orchestration (ADR 0013): add no spec
+- Planar drives no spec and no orchestration: add no spec
   skill, agent, profile or loop to the plugin.
 - Product content (why Planar exists, for whom, in what order, positioning)
   does not go in this public repository.
-- Markdown specs are the source of truth. Skills should cite the
-  spec sections they implement.
+- Skills, comments, test names and docs cite only what a reader of this
+  public repository can open: a path in it, one of its pull requests or a
+  public standard (project-standards `docs:resolvable-references`). Say any
+  other reason in words: Planar's spec, proposals and ADRs are private.
 - Keep this repository free of machine-specific paths, credentials and
   personal details.
 
@@ -89,10 +91,10 @@ repository; change the guide when a rule here changes.
 The rules are in [project-standards/general/documentation.md](https://github.com/locusipse/project-standards/blob/main/general/documentation.md).
 This repository adds:
 
-- Planar's spec, architecture and ADRs moved out of this repository in change
-  P-53 (2026-12-10); this repository keeps none of its own. A change to how
-  Planar works updates them where they now live, as its own pull request with
-  the same change ID.
+- Planar's spec, architecture and ADRs moved out of this repository on
+  2026-12-10 to a private repository; this repository keeps none of its own.
+  A change to how Planar works updates them there, as its own pull request
+  with the same change ID.
 - Update affected documentation in the same change as behavior, interfaces,
   commands, configuration, or test coverage.
 - Write for someone new to the area. Lead with the purpose, define unfamiliar

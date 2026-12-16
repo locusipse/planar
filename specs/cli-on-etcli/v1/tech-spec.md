@@ -56,7 +56,7 @@ The root is `planar`, with three root flags inherited by every command:
 `--directory` (`.path`), `--database` (`.path`) and `--json` (`.bool`,
 default `false`). The `leaf` helper of TS-4 adds a flag group `ledger`
 (`.required_exactly_one`, `--directory`, `--database`) to every leaf. A
-group declared on the root is checked only at the root (SPEC-GROUP-1), so
+group declared on the root is checked only at the root by etcli, so
 each leaf needs its own. Each row below declares, as etcli flags and
 positionals, a rule that `Options.parse` (`main.zig:38`) or `work.parse`
 (`work.zig:42`) enforces today. "int" is `.int`, "list" is `.list = true`,
@@ -97,7 +97,7 @@ stay in the handler or domain code, with their errors and exit 1 as today:
 - `update --status done` with a holder (`UseComplete`).
 
 The `migrate` group and each leaf get the `desc` and `doc.examples` that
-the hand-written usage text (`main.zig:7`) and `docs/spec.md` §Local work
+the hand-written usage text (`main.zig:7`) and [`docs/spec.md`](https://github.com/locusipse/planar/blob/48fafb838ec4573dc56b2e0bfcfaca53ee1c8447/docs/spec.md) §Local work
 ledger give them today.
 
 ### TS-3: running, exit codes and messages
@@ -221,9 +221,9 @@ names use underscores.
 
 ### TS-9: documentation
 
-- `docs/spec.md` §Standalone executable: `git submodule update --init`
+- [`docs/spec.md`](https://github.com/locusipse/planar/blob/faaa903878c92af0f0307b1b5d6f17591a9bc9c6/docs/spec.md) §Standalone executable: `git submodule update --init`
   before `make native`; the help is generated.
-- `docs/architecture.md`: the native layout (`main.zig`, `context.zig`,
+- [`docs/architecture.md`](https://github.com/locusipse/planar/blob/faaa903878c92af0f0307b1b5d6f17591a9bc9c6/docs/architecture.md): the native layout (`main.zig`, `context.zig`,
   `session.zig`, `output.zig`, `handlers/`) and the build (`build.zig`,
   `extern/etcli-zig`).
 - `AGENTS.md`: the layout, the routing rows for `native/handlers/`,

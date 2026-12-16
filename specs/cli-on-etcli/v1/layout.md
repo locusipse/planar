@@ -30,7 +30,7 @@ serves.
 | LAY-18 | `native/handlers_test.zig` (new) | The run tests on a temporary ledger. | TS-8 |
 | LAY-19 | `native/work.zig` (changed) | `work.parse`, `has` and `number` deleted. `Command`, `Args`, `Tx` and `execute` unchanged. | TS-6 |
 | LAY-20 | `native/test_cli.py` (changed) | The contract checks TEST-2 to TEST-6 added; every existing test kept. | TS-8 |
-| LAY-21 | `docs/spec.md`, `docs/architecture.md`, `AGENTS.md`, `README.md` (changed) | The build and the layout described. | TS-9 |
+| LAY-21 | [`docs/spec.md`](https://github.com/locusipse/planar/blob/faaa903878c92af0f0307b1b5d6f17591a9bc9c6/docs/spec.md), [`docs/architecture.md`](https://github.com/locusipse/planar/blob/faaa903878c92af0f0307b1b5d6f17591a9bc9c6/docs/architecture.md), `AGENTS.md`, `README.md` (changed) | The build and the layout described. | TS-9 |
 | LAY-22 | `specs/cli-on-etcli/v1/` (new) | This spec. | PRD-R8 |
 
 Paths not touched: `native/vendor/` (SQLite stays vendored, D-1), `ledger/`,
