@@ -1,8 +1,8 @@
-"""TEST-4 of proposal 0003 (P-55): the command sequence each skill prescribes,
+"""The command sequence each skill prescribes,
 run on a scratch ledger and repository. The lines are taken from the skills
 themselves, so a test fails when a skill's line no longer gives the result.
 This checks the commands, not whether a model follows them; the live smoke
-on each host (TEST-5, TEST-6) checks that."""
+on each host checks that."""
 
 import json
 from pathlib import Path
@@ -41,7 +41,7 @@ def snapshot(ledger: Path, out: Path) -> dict:
 
 
 class Orient(unittest.TestCase):
-    """TEST-4a: orient lists the item and the unclaimed commit, and writes nothing."""
+    """Orient lists the item and the unclaimed commit, and writes nothing."""
 
     def setUp(self) -> None:
         self.fixture = support.Fixture()
@@ -82,7 +82,7 @@ class Orient(unittest.TestCase):
 
 
 class History(unittest.TestCase):
-    """TEST-4e: a search folds case, including outside ASCII, and writes nothing."""
+    """A search folds case, including outside ASCII, and writes nothing."""
 
     def setUp(self) -> None:
         self.fixture = support.Fixture()
@@ -125,7 +125,7 @@ def skill_git_lines(skill: str) -> list[str]:
 
 
 class Commit(unittest.TestCase):
-    """TEST-4b: a commit is recorded once, attributed to the host's actor and attached."""
+    """A commit is recorded once, attributed to the host's actor and attached."""
 
     def setUp(self) -> None:
         self.fixture = support.Fixture()
@@ -176,7 +176,7 @@ class Commit(unittest.TestCase):
 
 
 class Item(unittest.TestCase):
-    """TEST-4c and TEST-4f: an item is created, linked, blocked and closed; a held one is left alone."""
+    """An item is created, linked, blocked and closed; a held one is left alone."""
 
     def setUp(self) -> None:
         self.fixture = support.Fixture()
@@ -215,7 +215,7 @@ class Item(unittest.TestCase):
 
 
 class Handoff(unittest.TestCase):
-    """TEST-4d: a transfer freezes the item at its old home; accepting twice gives one item."""
+    """A transfer freezes the item at its old home; accepting twice gives one item."""
 
     def setUp(self) -> None:
         self.fixture = support.Fixture()

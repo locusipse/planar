@@ -1,10 +1,5 @@
 # The ledger CLI
 
-Implements PRD-R6 (public CLI only), PRD-R7 (find the ledger, or ask),
-PRD-R10 (held items and errors), TS-2, TS-8 and TS-9 of proposal 0003
-(P-55); layout entry LAY-4. Since proposal 0005 (P-61) the CLI reads
-`PLANAR_LEDGER` itself.
-
 Every skill of this plugin reads this file in full before its first command
 and follows it exactly. It is the only place that says how a skill finds the
 CLI and the ledger, how it builds a command, and how it reads the result.

@@ -12,9 +12,6 @@ to it. Follow that contract for all subsequent resource resolution. If the
 file or a required capability is unavailable, stop and report it before the
 affected action.
 
-Implements PRD-R3 (track work items), PRD-R10 (held items), TS-5 and TS-9
-of proposal 0003 (P-55); layout entry LAY-7.
-
 Read `references/cli.md` (from the plugin root, as the host contract says)
 in full first, and follow it exactly.
 

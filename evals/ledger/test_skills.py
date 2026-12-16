@@ -1,4 +1,4 @@
-"""TEST-1, TEST-2 and TEST-4g of proposal 0003 (P-55): the CLI lines in the
+"""The CLI lines in the
 planar plugin parse, no plugin file names a private path or a lease command,
 and the resolution block of references/cli.md picks the right ledger flag."""
 
@@ -15,7 +15,7 @@ FORBIDDEN = ("ledger.db", "sqlite3", ".ledger/", "scripts/ledger.py", "hooks/", 
 
 
 class CliLinesParse(unittest.TestCase):
-    """TEST-1: every planar line in a skill or reference is a valid command line."""
+    """Every planar line in a skill or reference is a valid command line."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -45,7 +45,7 @@ class CliLinesParse(unittest.TestCase):
 
 
 class NoPrivatePath(unittest.TestCase):
-    """TEST-2: no plugin file reaches past the public CLI, and no skill holds a lease."""
+    """No plugin file reaches past the public CLI, and no skill holds a lease."""
 
     def test_no_forbidden_text(self) -> None:
         for path in sorted(p for p in support.PLUGIN.rglob("*") if p.is_file() and p.name != "LICENSE"):
@@ -66,7 +66,7 @@ class NoPrivatePath(unittest.TestCase):
 
 
 class Resolve(unittest.TestCase):
-    """TEST-4g: the resolution block of references/cli.md, run as written."""
+    """The resolution block of references/cli.md, run as written."""
 
     @classmethod
     def setUpClass(cls) -> None:

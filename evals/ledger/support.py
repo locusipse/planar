@@ -1,6 +1,6 @@
 """Shared fixtures for the planar plugin's model-free tests.
 
-Implements TS-8 and TS-11 of proposal 0003 (P-55): finds the plugin, reads
+Finds the plugin, reads
 the CLI lines out of its Markdown, builds a scratch ledger and repository,
 and runs the Planar CLI the way references/cli.md says a skill does.
 """

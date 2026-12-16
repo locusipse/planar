@@ -1,4 +1,4 @@
-"""TEST-3 of proposal 0003 (P-55): the planar plugin's manifests, its
+"""The planar plugin's manifests, its
 marketplace entry and the form of its skills."""
 
 import json
@@ -56,7 +56,6 @@ class SkillForm(unittest.TestCase):
                 self.assertTrue(match.group(2).startswith(f"{name.capitalize()} plugin: "), match.group(2))
                 self.assertTrue(match.group(2).endswith(f"as /{name}:{skill.parent.name}."), match.group(2))
                 self.assertIn(HOST_PARAGRAPH, text)
-                self.assertRegex(text, r"\nImplements [^\n]*PRD-R\d+[^\n]*TS-\d+")
 
 
 if __name__ == "__main__":

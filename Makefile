@@ -13,7 +13,7 @@ help:
 ledger-test:
 	python3 -m unittest discover -s ledger
 
-# The planar plugin's model-free tests (proposal 0003, P-55, TS-11).
+# The planar plugin's model-free tests.
 plugin-test: native
 	PLANAR_BIN="$(CURDIR)/$(NATIVE_OUT)/planar" python3 -m unittest discover -s evals/ledger -t .
 
