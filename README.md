@@ -27,8 +27,8 @@ skills are checked by model-free tests (`make plugin-test`), and live runs on
 Claude Code and Codex passed when it was built.
 
 The deprecated spec and conductor plugins were removed from the default
-branch (ADR 0013). Their last versions are at the tags
-`planar-plugin-v0.1.0` and `conductor-v0.1.1`.
+branch. Their last versions are at the tags `planar-plugin-v0.1.0` and
+`conductor-v0.1.1`.
 
 ## Getting started
 

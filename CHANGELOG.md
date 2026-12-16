@@ -6,7 +6,7 @@ What changed in each release of Planar, newest first.
 
 ## v0.1.0-native.11 (2026-12-16)
 
-- Scan the tracked repositories in parallel (P-198). `sync` and the scan at the
+- Scan the tracked repositories in parallel (#66). `sync` and the scan at the
   start of `orient` run the Git processes of up to 8 repositories at once
   instead of one repository after another; the ledger is still written one
   repository at a time, in the order they are tracked, so what is recorded and
@@ -15,7 +15,7 @@ What changed in each release of Planar, newest first.
 
 ## v0.1.0-native.10 (2026-12-15)
 
-- Make the scan cheap (P-186). A repository whose branch heads did not move
+- Make the scan cheap (#64). A repository whose branch heads did not move
   since the previous scan costs one Git process, the read of its branch heads
   (it cost two); a repository that moved costs three however many branches
   moved (the heads, the worktrees, one `git log` of every moved branch), where
@@ -26,7 +26,7 @@ What changed in each release of Planar, newest first.
 
 ## v0.1.0-native.9 (2026-12-15)
 
-- The ledger reads Git itself (P-186). `repo add`, `repo remove` and `repo
+- The ledger reads Git itself (#62). `repo add`, `repo remove` and `repo
   list` choose the repositories to track; `sync [--repo PATH]` and the start
   of every `orient` (also `--offline`) scan them and record the commits on
   local branches that moved since the previous scan, with branch, subject,
@@ -53,7 +53,7 @@ What changed in each release of Planar, newest first.
   a hash or a prefix of at least seven digits works outside the repository,
   and `--repo` tells apart two recorded commits with one hash. A work item
   names the commit's clone, not the worktree. Migration 0003 adds the
-  `clones` table, filled by capture and `record-commit` (P-162).
+  `clones` table, filled by capture and `record-commit` (#59).
 
 ## v0.1.0-native.7 (2026-12-10)
 
@@ -64,13 +64,13 @@ What changed in each release of Planar, newest first.
   (0.3.0): its skills are `/planar:*`, and it installs as `planar@planar`.
 - The standalone CLI finds its ledger from `--ledger PATH` or the
   `PLANAR_LEDGER` variable, a directory or a database file; `--directory`
-  and `--database` still win (P-61).
+  and `--database` still win (#52).
 - The ledger plugin (0.2.0) leaves the ledger to the CLI: its commands name
-  none, and `PLANAR_LEDGER` reaches the CLI directly (P-61).
-- Correct the help for `history --search`: it ignores case only (P-59; #51).
+  none, and `PLANAR_LEDGER` reaches the CLI directly (#52).
+- Correct the help for `history --search`: it ignores case only (#51).
 - Add the ledger plugin: skills for Claude Code and Codex over the CLI, with
-  model-free tests in `make plugin-test` (P-55; #45, #46, #47, #48).
-- Deprecate the spec and conductor plugins (ADR 0013) (#32).
+  model-free tests in `make plugin-test` (#45, #46, #47, #48).
+- Deprecate the spec and conductor plugins (#32).
 - Add module comments to the native Zig files (#31).
 - Run the ledger workflow by hand only (#30).
 - Name the managed worktree's branch from `worktree_branch` (#29).
