@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+## v0.1.0-native.11 (2026-12-16)
+
 - Scan the tracked repositories in parallel (P-198). `sync` and the scan at the
   start of `orient` run the Git processes of up to 8 repositories at once
   instead of one repository after another; the ledger is still written one
