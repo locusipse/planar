@@ -56,7 +56,7 @@ The root is `planar`, with three root flags inherited by every command:
 `--directory` (`.path`), `--database` (`.path`) and `--json` (`.bool`,
 default `false`). The `leaf` helper of TS-4 adds a flag group `ledger`
 (`.required_exactly_one`, `--directory`, `--database`) to every leaf. A
-group declared on the root is checked only at the root (SPEC-GROUP-1), so
+group declared on the root is checked only at the root by etcli, so
 each leaf needs its own. Each row below declares, as etcli flags and
 positionals, a rule that `Options.parse` (`main.zig:38`) or `work.parse`
 (`work.zig:42`) enforces today. "int" is `.int`, "list" is `.list = true`,

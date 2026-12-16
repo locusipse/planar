@@ -37,7 +37,8 @@
   `.github/workflows/ledger.yml` and [`docs/spec.md`](https://github.com/locusipse/planar/blob/48fafb838ec4573dc56b2e0bfcfaca53ee1c8447/docs/spec.md) §Local work ledger and
   §Standalone executable.
 - **[ETCLI]** etcli-zig at `2365895`: [`docs/spec.md`](https://github.com/locusipse/etcli-zig/blob/2365895e4299a4efca9c1e9169758710eec61e73/docs/spec.md) and its rules
-  SPEC-PARSE-6/8/16, SPEC-RUN-2, SPEC-GROUP-1/2 and SPEC-ISSUE-1, plus
+  on a group with an empty tail, `--help`, the order of leaf errors,
+  `--version`, flag groups and empty arguments, plus
   `docs/guides/organizing-a-cli.md` and `docs/guides/errors-and-exit-codes.md`.
 
 ## Problem and sources
@@ -84,7 +85,7 @@ etcli-zig v0.3.0 tag waits until this move is done [OWN].
 
 ### Decided questions
 
-- **O-1.** Decided by the owner on 2026-12-09: accepted. Under etcli an empty positional is skipped (SPEC-ISSUE-1), so
+- **O-1.** Decided by the owner on 2026-12-09: accepted. Under etcli an empty positional is skipped (a known issue of etcli's spec), so
   `planar new "" --next x` and `planar event ""` would fail with exit 2.
   Today they create an item or event with an empty title or summary.
   The change is accepted, since an empty title is not useful, and TEST-6
@@ -102,7 +103,7 @@ where PRD-R2 lists a difference.
 | Requirement ID | Observable result | Source | Acceptance scenario |
 |---|---|---|---|
 | PRD-R1 | `native/` parses its command line only through etcli. It has no hand-written argument loop, `argv` indexing, comparison of arguments, or usage text. | [B1] [STD] §Parse arguments with etcli | S-1 |
-| PRD-R2 | Every command line that works today gives the same stdout, the same ledger contents and exit 0. Every command line rejected today is still rejected: exit 2 for a usage error, 1 for any other failure. A handler failure prints `error: planar: <ErrorName>` to stderr, as today. Differences, each pinned by a check: `--help` output is generated; usage errors print etcli's one-line error instead of the usage text; root flags (`--directory`, `--database`, `--json`) are also accepted after a work verb; a bare `planar` or `planar migrate` prints help and exits 0 instead of 2 (SPEC-PARSE-6); O-1. | [CODE] `main.zig:255-261`; [OWN] | S-2, S-3, S-4 |
+| PRD-R2 | Every command line that works today gives the same stdout, the same ledger contents and exit 0. Every command line rejected today is still rejected: exit 2 for a usage error, 1 for any other failure. A handler failure prints `error: planar: <ErrorName>` to stderr, as today. Differences, each pinned by a check: `--help` output is generated; usage errors print etcli's one-line error instead of the usage text; root flags (`--directory`, `--database`, `--json`) are also accepted after a work verb; a bare `planar` or `planar migrate` prints help and exits 0 instead of 2, as etcli does for a group with an empty tail; O-1. | [CODE] `main.zig:255-261`; [OWN] | S-2, S-3, S-4 |
 | PRD-R3 | `native/main.zig` holds only the configuration (name, version, umask), the root `cli.Cmd` with `comptime { cli.validate(root); }`, the `leaf` helper, `runCommand` (the switch that calls the handler files), `run` (the `--version` check, `cli.parse`, help, errors and exit codes), and `pub fn main`, which builds the context, calls `run` and exits with its code. | [B2] [STD] §What main.zig holds | S-5 |
 | PRD-R4 | Each of the 27 leaf commands lives in a handler file under `native/handlers/<domain>/`. Each file exports `cmd` without `.run` and `run(ctx, args)`; `native/handlers.zig` groups them; an exhaustive switch in `main.zig` calls them. `claim`, `renew`, `release` and `complete` share one file. Handlers are thin and get process resources only through the context, never a global. | [B3] [STD] §Up to three verbs, §Handler files; D-3, D-5 | S-5, S-6 |
 | PRD-R5 | `planar --version` prints `planar 0.1.0-native.6` and exits 0. `planar --help`, and `--help` on any command, prints generated help and exits 0. | [CODE] `main.zig:166`; [STD] | S-3 |
