@@ -159,12 +159,8 @@ fn byBranch(c: Context, commits: []const Commit, moved: []const Head, where: std
     }
 }
 
-/// Scan one clone. Its branch heads are read with one Git process; when none
-/// moved since the previous scan, that is the only one.
-fn scanOne(c: Context, db: Db, clone: []const u8, scanned: bool) !Result {
-    const heads = try branches(c, clone);
-    const saved = try db.scalar(c.a, "SELECT json_group_array(json_array(branch,head)) FROM repository_heads WHERE clone=?1", &.{clone});
-    const previous = (try std.json.parseFromSlice([]const Head, c.a, saved, .{})).value;
+/// The heads that differ from the previous scan, in `heads` order.
+fn movedSince(c: Context, heads: []const Head, previous: []const Head) ![]Head {
     var before: std.StringHashMapUnmanaged([]const u8) = .empty;
     for (previous) |old| try before.put(c.a, old[0], old[1]);
     var moved: std.ArrayList(Head) = .empty;
@@ -172,22 +168,62 @@ fn scanOne(c: Context, db: Db, clone: []const u8, scanned: bool) !Result {
         if (before.get(head[0])) |old| if (std.mem.eql(u8, old, head[1])) continue;
         try moved.append(c.a, head);
     }
-    if (scanned and moved.items.len == 0 and heads.len == previous.len) {
+    return moved.items;
+}
+
+/// Whether a scan after the first found nothing to record.
+fn idle(scanned: bool, heads: []const Head, previous: []const Head, moved: []const Head) bool {
+    return scanned and moved.len == 0 and heads.len == previous.len;
+}
+
+/// What the Git processes of one clone said: the first half of its scan.
+const Read = struct {
+    heads: []const Head,
+    where: std.StringHashMapUnmanaged([]const u8) = .empty,
+    commits: []const Commit = &.{},
+};
+
+/// Run the Git processes of one clone's scan; it touches no database, so
+/// clones can be read at the same time. Its branch heads are read with one
+/// Git process; when none moved since the previous scan, that is the only one.
+fn readGit(c: Context, clone: []const u8, scanned: bool, previous: []const Head) !Read {
+    const heads = try branches(c, clone);
+    const moved = try movedSince(c, heads, previous);
+    if (idle(scanned, heads, previous, moved)) return .{ .heads = heads };
+    var read: Read = .{ .heads = heads, .where = try checkouts(c, clone) };
+    if (scanned and moved.len > 0) {
+        var unique: std.StringArrayHashMapUnmanaged(void) = .empty;
+        for (previous) |old| try unique.put(c.a, old[1], {});
+        var tips: std.StringArrayHashMapUnmanaged(void) = .empty;
+        for (moved) |head| try tips.put(c.a, head[1], {});
+        read.commits = try newCommits(c, clone, tips.keys(), unique.keys());
+    }
+    return read;
+}
+
+/// The heads the previous scan saw in `clone`.
+fn previousHeads(c: Context, db: Db, clone: []const u8) ![]const Head {
+    const saved = try db.scalar(c.a, "SELECT json_group_array(json_array(branch,head)) FROM repository_heads WHERE clone=?1", &.{clone});
+    return (try std.json.parseFromSlice([]const Head, c.a, saved, .{})).value;
+}
+
+/// Record what `read` found in `clone`: the second half of its scan, which
+/// only the thread that owns the database runs.
+fn applyRead(c: Context, db: Db, clone: []const u8, scanned: bool, previous: []const Head, read: Read) !Result {
+    const heads = read.heads;
+    const moved = try movedSince(c, heads, previous);
+    if (idle(scanned, heads, previous, moved)) {
         _ = try db.scalar(c.a, "UPDATE repositories SET scanned=strftime('%FT%TZ','now') WHERE clone=?1", &.{clone});
         return .{ .clone = clone, .baseline = false, .recorded = 0, .@"error" = null };
     }
     var rows: std.ArrayList(Row) = .empty;
-    const where = try checkouts(c, clone);
+    const where = read.where;
     // Know each worktree's clone while it exists, for commits recorded after it is gone.
     var trees = where.valueIterator();
     while (trees.next()) |path| _ = try db.scalar(c.a, "INSERT INTO clones(path,clone) VALUES(?1,?2) ON CONFLICT(path) DO UPDATE SET clone=excluded.clone", &.{ path.*, clone });
-    if (scanned and moved.items.len > 0) {
-        var unique: std.StringArrayHashMapUnmanaged(void) = .empty;
-        for (previous) |old| try unique.put(c.a, old[1], {});
-        var tips: std.StringArrayHashMapUnmanaged(void) = .empty;
-        for (moved.items) |head| try tips.put(c.a, head[1], {});
-        std.mem.sort(Head, moved.items, {}, nameBefore);
-        try byBranch(c, try newCommits(c, clone, tips.keys(), unique.keys()), moved.items, where, clone, &rows);
+    if (scanned and moved.len > 0) {
+        std.mem.sort(Head, moved, {}, nameBefore);
+        try byBranch(c, read.commits, moved, where, clone, &rows);
     }
     var recorded: i64 = 0;
     if (rows.items.len > 0) {
@@ -200,6 +236,58 @@ fn scanOne(c: Context, db: Db, clone: []const u8, scanned: bool) !Result {
     _ = try db.scalar(c.a, "INSERT INTO repository_heads(clone,branch,head) SELECT ?1,j.value->>0,j.value->>1 FROM json_each(?2) AS j", &.{ clone, try std.json.Stringify.valueAlloc(c.a, heads, .{}) });
     _ = try db.scalar(c.a, "UPDATE repositories SET scanned=strftime('%FT%TZ','now') WHERE clone=?1", &.{clone});
     return .{ .clone = clone, .baseline = !scanned, .recorded = recorded, .@"error" = null };
+}
+
+/// Scan one clone.
+fn scanOne(c: Context, db: Db, clone: []const u8, scanned: bool) !Result {
+    const previous = try previousHeads(c, db, clone);
+    return applyRead(c, db, clone, scanned, previous, try readGit(c, clone, scanned, previous));
+}
+
+/// The most Git processes a scan runs at once: one per clone being read.
+const max_parallel = 8;
+
+/// One clone of a scan, and what reading it gave.
+const Job = struct {
+    clone: []const u8,
+    scanned: bool,
+    /// An error here is this clone's alone, as any other of its scan.
+    previous: anyerror![]const Head,
+    read: anyerror!Read = error.NotRead,
+};
+
+/// Record what reading `job` found, or the error that stopped it.
+fn applyJob(c: Context, db: Db, job: Job) !Result {
+    return applyRead(c, db, job.clone, job.scanned, try job.previous, try job.read);
+}
+
+/// Read jobs from `next` on until none is left.
+fn work(c: Context, jobs: []Job, next: *std.atomic.Value(usize)) void {
+    while (true) {
+        const i = next.fetchAdd(1, .monotonic);
+        if (i >= jobs.len) return;
+        const job = &jobs[i];
+        const previous = job.previous catch |err| {
+            job.read = err;
+            continue;
+        };
+        job.read = readGit(c, job.clone, job.scanned, previous);
+    }
+}
+
+/// Read every job, `max_parallel` at a time. Each thread writes only the jobs
+/// it takes, and none opens the database. The threads share `c.a`: `main`'s
+/// arena, which is thread-safe because its backing `page_allocator` is.
+fn readAll(c: Context, jobs: []Job) void {
+    var next = std.atomic.Value(usize).init(0);
+    var threads: [max_parallel - 1]std.Thread = undefined;
+    var started: usize = 0;
+    while (started + 1 < @min(max_parallel, jobs.len)) : (started += 1) {
+        // Without a thread to spare, the ones running take the rest.
+        threads[started] = std.Thread.spawn(.{}, work, .{ c, jobs, &next }) catch break;
+    }
+    work(c, jobs, &next);
+    for (threads[0..started]) |thread| thread.join();
 }
 
 const Tracked = struct { clone: []const u8, scanned: ?[]const u8 };
@@ -217,22 +305,27 @@ pub fn scan(c: Context, db: Db, only: ?[]const u8) ![]const Result {
     const listed = try db.scalar(c.a, "SELECT json_group_array(json_object('clone',clone,'scanned',scanned) ORDER BY clone) FROM repositories", &.{});
     const tracked = (try std.json.parseFromSlice([]const Tracked, c.a, listed, .{})).value;
     const wanted: ?[]const u8 = if (only) |path| try trackedClone(c, tracked, path) else null;
-    var results: std.ArrayList(Result) = .empty;
-    var found = only == null;
+    var jobs: std.ArrayList(Job) = .empty;
     for (tracked) |repo| {
         if (wanted) |clone| if (!std.mem.eql(u8, clone, repo.clone)) continue;
-        found = true;
+        try jobs.append(c.a, .{ .clone = repo.clone, .scanned = repo.scanned != null, .previous = previousHeads(c, db, repo.clone) });
+    }
+    if (jobs.items.len == 0 and only != null) return error.NotTracked;
+    // The Git processes run in parallel; the database is written one clone at a time.
+    readAll(c, jobs.items);
+    var results: std.ArrayList(Result) = .empty;
+    for (jobs.items) |job| {
         // A savepoint keeps a failed scan from leaving half of itself.
         try db.exec("SAVEPOINT scan");
-        if (scanOne(c, db, repo.clone, repo.scanned != null)) |result| {
+        const applied = applyJob(c, db, job);
+        if (applied) |result| {
             try db.exec("RELEASE scan");
             try results.append(c.a, result);
         } else |err| {
             try db.exec("ROLLBACK TO scan; RELEASE scan");
-            try results.append(c.a, .{ .clone = repo.clone, .baseline = false, .recorded = 0, .@"error" = @errorName(err) });
+            try results.append(c.a, .{ .clone = job.clone, .baseline = false, .recorded = 0, .@"error" = @errorName(err) });
         }
     }
-    if (!found) return error.NotTracked;
     return results.items;
 }
 
