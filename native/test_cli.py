@@ -607,7 +607,7 @@ class NativeLedger(unittest.TestCase):
             self.assertIn(flag, claim.stdout)
 
     def test_search_folds_case_not_accents(self):
-        """history --search folds case only, and its help says so (proposal 0004, P-59)."""
+        """history --search folds case only, and its help says so."""
         help_text = self.cli("history", "--help").stdout
         search = next(line for line in help_text.splitlines() if "--search" in line)
         self.assertIn("ignoring case", search)
@@ -630,7 +630,7 @@ class NativeLedger(unittest.TestCase):
         return subprocess.run([BINARY, *args], capture_output=True, text=True, env=env)
 
     def test_ledger_from_the_environment(self):
-        """--ledger and PLANAR_LEDGER name a directory or a file; a flag wins (proposal 0005, P-61)."""
+        """--ledger and PLANAR_LEDGER name a directory or a file; a flag wins."""
         self.cli("new", "Here", "--next", "n")
         database = self.directory / "ledger.db"
         for ledger in (self.directory, database):
@@ -650,7 +650,7 @@ class NativeLedger(unittest.TestCase):
         self.assertEqual(both.returncode, 2)
 
     def test_ledger_missing_or_not_found(self):
-        """No ledger is a usage error; a --ledger path that does not exist is refused (P-61)."""
+        """No ledger is a usage error; a --ledger path that does not exist is refused."""
         none = self.bare("list")
         self.assertEqual(none.returncode, 2)
         self.assertEqual(len(none.stderr.splitlines()), 1)
@@ -660,7 +660,7 @@ class NativeLedger(unittest.TestCase):
         self.assertFalse((self.root / "nowhere").exists())
 
     def test_ledger_variable_keeps_help(self):
-        """With PLANAR_LEDGER set, bare planar prints help, and help names the variable (P-61)."""
+        """With PLANAR_LEDGER set, bare planar prints help, and help names the variable."""
         bare = self.bare(ledger=self.directory)
         self.assertEqual(bare.returncode, 0, bare.stderr)
         self.assertIn("orient", bare.stdout)
