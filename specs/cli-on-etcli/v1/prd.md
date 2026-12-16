@@ -34,9 +34,9 @@
   - The handler-file layout in [STD] is confirmed as written.
 - **[CODE]** Planar at `48fafb8`: `native/main.zig` (262 lines),
   `native/work.zig` (273 lines), `native/test_cli.py`, `Makefile`,
-  `.github/workflows/ledger.yml` and `docs/spec.md` §Local work ledger and
+  `.github/workflows/ledger.yml` and [`docs/spec.md`](https://github.com/locusipse/planar/blob/48fafb838ec4573dc56b2e0bfcfaca53ee1c8447/docs/spec.md) §Local work ledger and
   §Standalone executable.
-- **[ETCLI]** etcli-zig at `2365895`: `docs/spec.md` and its rules
+- **[ETCLI]** etcli-zig at `2365895`: [`docs/spec.md`](https://github.com/locusipse/etcli-zig/blob/2365895e4299a4efca9c1e9169758710eec61e73/docs/spec.md) and its rules
   SPEC-PARSE-6/8/16, SPEC-RUN-2, SPEC-GROUP-1/2 and SPEC-ISSUE-1, plus
   `docs/guides/organizing-a-cli.md` and `docs/guides/errors-and-exit-codes.md`.
 
@@ -108,7 +108,7 @@ where PRD-R2 lists a difference.
 | PRD-R5 | `planar --version` prints `planar 0.1.0-native.6` and exits 0. `planar --help`, and `--help` on any command, prints generated help and exits 0. | [CODE] `main.zig:166`; [STD] | S-3 |
 | PRD-R6 | The build gets etcli from the `extern/etcli-zig` submodule through `build.zig.zon`. A fresh clone builds after `git submodule update --init`. `make native` writes `zig-out/native/planar`, and `make native TARGET=aarch64-linux-musl` writes `zig-out/aarch64-linux-musl/planar`, each with SQLite inside. The by-hand workflow checks out the submodule. | D-1, D-2; [CODE] `Makefile`, `ledger.yml` | S-7 |
 | PRD-R7 | Each handler file is tested in Zig by parsing a real command line with `cli.parse`. Run tests on a temporary ledger cover each domain. Both run under `make native-test`. | [STD] §Handler files, "Test a handler" | S-6 |
-| PRD-R8 | The docs describe the new layout and build: `docs/spec.md` §Standalone executable, `docs/architecture.md`, `AGENTS.md` (layout, routing, submodule setup) and the README's development section. | Planar `AGENTS.md` §Documentation | S-8 |
+| PRD-R8 | The docs describe the new layout and build: [`docs/spec.md`](https://github.com/locusipse/planar/blob/faaa903878c92af0f0307b1b5d6f17591a9bc9c6/docs/spec.md) §Standalone executable, [`docs/architecture.md`](https://github.com/locusipse/planar/blob/faaa903878c92af0f0307b1b5d6f17591a9bc9c6/docs/architecture.md), `AGENTS.md` (layout, routing, submodule setup) and the README's development section. | Planar `AGENTS.md` §Documentation | S-8 |
 | PRD-R9 | Once etcli v0.3.0 is tagged (P-3), the submodule points at that tag and every check still passes. | D-4 | S-9 |
 
 ### S-1: no hand-written parsing (PRD-R1)
@@ -169,7 +169,7 @@ where PRD-R2 lists a difference.
 ### S-8: the docs (PRD-R8)
 
 - **Given** the branch after T-006.
-- **When** a reader follows `AGENTS.md` and `docs/spec.md` §Standalone executable from a fresh clone.
+- **When** a reader follows `AGENTS.md` and [`docs/spec.md`](https://github.com/locusipse/planar/blob/faaa903878c92af0f0307b1b5d6f17591a9bc9c6/docs/spec.md) §Standalone executable from a fresh clone.
 - **Then** the commands they give build and test the binary.
 - **And** the routing table names `native/handlers/`, `extern/` and this spec.
 
