@@ -1,0 +1,33 @@
+{
+ "events": [
+  {
+   "actor": "human",
+   "branch": "main",
+   "commit_hash": "abc",
+   "id": 8,
+   "repo": "repo",
+   "summary": "event",
+   "time": "TIME",
+   "work_item_id": 5
+  }
+ ],
+ "work_items": [
+  {
+   "created": "TIME",
+   "id": 5,
+   "links": [
+    {
+     "added": "TIME",
+     "kind": "doc",
+     "target": "guide"
+    }
+   ],
+   "next_step": "resume",
+   "prs": [],
+   "repos": [],
+   "status": "active",
+   "title": "legacy",
+   "updated": "TIME"
+  }
+ ]
+}

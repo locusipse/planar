@@ -68,10 +68,13 @@ func catalog(files fs.FS) []migration {
 			panic("invalid migration filename: " + name)
 		}
 		version, _ := strconv.Atoi(match[1])
+		description := strings.ReplaceAll(match[2], "_", " ")
 		if version == len(result)+1 {
-			result = append(result, migration{version: version, description: strings.ReplaceAll(match[2], "_", " ")})
+			result = append(result, migration{version: version, description: description})
 		} else if version != len(result) || version == 0 {
 			panic("migrations are not contiguous at " + name)
+		} else if result[version-1].description != description {
+			panic("two migrations have one number: " + name)
 		}
 		entry := &result[version-1]
 		script := read(files, name)

@@ -1,0 +1,434 @@
+{
+ "returned": 6,
+ "home": "702f8171-7123-40a8-bc2c-6983d0c31fcc",
+ "peer": "1d5771bd-2f3a-4c48-a05f-f52550fa4f2d",
+ "list": {
+  "work_items": [
+   {
+    "id": 1,
+    "title": "Prune the café trees",
+    "status": "active",
+    "repos": [
+     "/private/tmp/planar-fixture/orchard"
+    ],
+    "prs": [
+     "https://example.invalid/pull/1"
+    ],
+    "next_step": "Sharpen",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [
+     {
+      "kind": "pr",
+      "target": "https://example.invalid/pull/1",
+      "added": "2026-12-24T02:27:36Z"
+     },
+     {
+      "kind": "doc",
+      "target": "docs/pruning.md",
+      "added": "2026-12-24T02:27:36Z"
+     }
+    ],
+    "claim": {
+     "item": 1,
+     "holder": "ada",
+     "generation": 1,
+     "expires": "9999-01-01T00:00:00Z"
+    }
+   },
+   {
+    "id": 2,
+    "title": "Order seed",
+    "status": "blocked",
+    "repos": [
+     "/private/tmp/planar-fixture/orchard"
+    ],
+    "prs": [],
+    "next_step": "Wait for spring",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [],
+    "blocked_by": [
+     {
+      "home": "",
+      "target": 3
+     },
+     {
+      "home": "elsewhere",
+      "target": 7
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "title": "Mend the fence",
+    "status": "done",
+    "repos": [],
+    "prs": [],
+    "next_step": "mended",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [],
+    "part_of": {
+     "home": "",
+     "target": 2
+    }
+   },
+   {
+    "id": 4,
+    "title": "Sell the cider",
+    "status": "active",
+    "repos": [],
+    "prs": [],
+    "next_step": "Hand over",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [],
+    "transferred_to": "1d5771bd-2f3a-4c48-a05f-f52550fa4f2d"
+   },
+   {
+    "id": 5,
+    "title": "Lend the ladder",
+    "status": "active",
+    "repos": [],
+    "prs": [],
+    "next_step": "Ask for it back",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [],
+    "transferred_to": "1d5771bd-2f3a-4c48-a05f-f52550fa4f2d"
+   },
+   {
+    "id": 6,
+    "title": "Lend the ladder",
+    "status": "active",
+    "repos": [],
+    "prs": [],
+    "next_step": "Ask for it back",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": []
+   }
+  ]
+ },
+ "list_text": "#1 [active] Prune the café trees\n  Updated 2026-12-24T02:27:36Z  Next: Sharpen\n  Repository: /private/tmp/planar-fixture/orchard\n  PR: https://example.invalid/pull/1\n  Held by ada until 9999-01-01T00:00:00Z\n  pr: https://example.invalid/pull/1\n  doc: docs/pruning.md\n#2 [blocked] Order seed\n  Updated 2026-12-24T02:27:36Z  Next: Wait for spring\n  Repository: /private/tmp/planar-fixture/orchard\n  Blocked by #3\n  Blocked by elsewhere#7\n#3 [done] Mend the fence\n  Updated 2026-12-24T02:27:36Z  Next: mended\n  Part of #2\n#4 [active] Sell the cider\n  Updated 2026-12-24T02:27:36Z  Next: Hand over\n  Transferred to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d\n#5 [active] Lend the ladder\n  Updated 2026-12-24T02:27:36Z  Next: Ask for it back\n  Transferred to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d\n#6 [active] Lend the ladder\n  Updated 2026-12-24T02:27:36Z  Next: Ask for it back\n",
+ "history": {
+  "work_items": [
+   {
+    "id": 1,
+    "title": "Prune the café trees",
+    "status": "active",
+    "repos": [
+     "/private/tmp/planar-fixture/orchard"
+    ],
+    "prs": [
+     "https://example.invalid/pull/1"
+    ],
+    "next_step": "Sharpen",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [
+     {
+      "kind": "pr",
+      "target": "https://example.invalid/pull/1",
+      "added": "2026-12-24T02:27:36Z"
+     },
+     {
+      "kind": "doc",
+      "target": "docs/pruning.md",
+      "added": "2026-12-24T02:27:36Z"
+     }
+    ],
+    "claim": {
+     "item": 1,
+     "holder": "ada",
+     "generation": 1,
+     "expires": "9999-01-01T00:00:00Z"
+    }
+   },
+   {
+    "id": 2,
+    "title": "Order seed",
+    "status": "blocked",
+    "repos": [
+     "/private/tmp/planar-fixture/orchard"
+    ],
+    "prs": [],
+    "next_step": "Wait for spring",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [],
+    "blocked_by": [
+     {
+      "home": "",
+      "target": 3
+     },
+     {
+      "home": "elsewhere",
+      "target": 7
+     }
+    ]
+   },
+   {
+    "id": 3,
+    "title": "Mend the fence",
+    "status": "done",
+    "repos": [],
+    "prs": [],
+    "next_step": "mended",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [],
+    "part_of": {
+     "home": "",
+     "target": 2
+    }
+   },
+   {
+    "id": 4,
+    "title": "Sell the cider",
+    "status": "active",
+    "repos": [],
+    "prs": [],
+    "next_step": "Hand over",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [],
+    "transferred_to": "1d5771bd-2f3a-4c48-a05f-f52550fa4f2d"
+   },
+   {
+    "id": 5,
+    "title": "Lend the ladder",
+    "status": "active",
+    "repos": [],
+    "prs": [],
+    "next_step": "Ask for it back",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": [],
+    "transferred_to": "1d5771bd-2f3a-4c48-a05f-f52550fa4f2d"
+   },
+   {
+    "id": 6,
+    "title": "Lend the ladder",
+    "status": "active",
+    "repos": [],
+    "prs": [],
+    "next_step": "Ask for it back",
+    "created": "2026-12-24T02:27:36Z",
+    "updated": "2026-12-24T02:27:36Z",
+    "links": []
+   }
+  ],
+  "events": [
+   {
+    "id": 14,
+    "time": "2026-12-24T02:27:37Z",
+    "repo": "/private/tmp/planar-fixture/orchard",
+    "branch": "main",
+    "commit_hash": "c92ec2bde914811e609a8b6d2797dae3a60fd19a",
+    "actor": "unclaimed",
+    "summary": "waiting in the queue",
+    "work_item_id": null
+   },
+   {
+    "id": 13,
+    "time": "2026-12-24T02:27:37Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "human",
+    "summary": "Accepted authority from 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d#1 (906c9a60-4e33-4d11-9559-7edda4cc01f5)",
+    "work_item_id": 6
+   },
+   {
+    "id": 12,
+    "time": "2026-12-24T02:27:37Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "human",
+    "summary": "Transferred authority to 702f8171-7123-40a8-bc2c-6983d0c31fcc (906c9a60-4e33-4d11-9559-7edda4cc01f5)",
+    "work_item_id": 6
+   },
+   {
+    "id": 11,
+    "time": "2026-12-24T02:27:37Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "human",
+    "summary": "Accepted authority from 702f8171-7123-40a8-bc2c-6983d0c31fcc#5 (6c412a6b-aacb-4390-b069-64abac2de867)",
+    "work_item_id": 6
+   },
+   {
+    "id": 10,
+    "time": "2026-12-24T02:27:37Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "human",
+    "summary": "Transferred authority to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d (6c412a6b-aacb-4390-b069-64abac2de867)",
+    "work_item_id": 6
+   },
+   {
+    "id": 9,
+    "time": "2026-12-24T02:27:37Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "human",
+    "summary": "Transferred authority to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d (6c412a6b-aacb-4390-b069-64abac2de867)",
+    "work_item_id": 5
+   },
+   {
+    "id": 8,
+    "time": "2026-12-24T02:27:37Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "human",
+    "summary": "Transferred authority to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d (978f0264-d118-4b72-ad84-d4da9ec06ae3)",
+    "work_item_id": 4
+   },
+   {
+    "id": 6,
+    "time": "2026-12-24T02:27:36Z",
+    "repo": "/private/tmp/planar-fixture/orchard",
+    "branch": "main",
+    "commit_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "actor": "unclaimed",
+    "summary": "first cut",
+    "work_item_id": 2
+   },
+   {
+    "id": 5,
+    "time": "2026-12-24T02:27:36Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "cy",
+    "summary": "no item",
+    "work_item_id": null
+   },
+   {
+    "id": 4,
+    "time": "2026-12-24T02:27:36Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "human",
+    "summary": "Straße is flooded",
+    "work_item_id": 2
+   },
+   {
+    "id": 3,
+    "time": "2026-12-24T02:27:36Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "bo",
+    "summary": "complete generation 1: mended",
+    "work_item_id": 3
+   },
+   {
+    "id": 2,
+    "time": "2026-12-24T02:27:36Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "bo",
+    "summary": "claim generation 1",
+    "work_item_id": 3
+   },
+   {
+    "id": 1,
+    "time": "2026-12-24T02:27:36Z",
+    "repo": null,
+    "branch": null,
+    "commit_hash": null,
+    "actor": "ada",
+    "summary": "claim generation 1",
+    "work_item_id": 1
+   },
+   {
+    "id": 7,
+    "time": "2026-01-02T03:04:05Z",
+    "repo": "/private/tmp/planar-fixture/orchard",
+    "branch": "main",
+    "commit_hash": "d5e0634b370f395aa7c675d775d1bfba7ae5bbbe",
+    "actor": "unclaimed",
+    "summary": "graft",
+    "work_item_id": null
+   }
+  ]
+ },
+ "history_text": "#1 [active] Prune the café trees\n  Updated 2026-12-24T02:27:36Z  Next: Sharpen\n  Repository: /private/tmp/planar-fixture/orchard\n  PR: https://example.invalid/pull/1\n  Held by ada until 9999-01-01T00:00:00Z\n  pr: https://example.invalid/pull/1\n  doc: docs/pruning.md\n#2 [blocked] Order seed\n  Updated 2026-12-24T02:27:36Z  Next: Wait for spring\n  Repository: /private/tmp/planar-fixture/orchard\n  Blocked by #3\n  Blocked by elsewhere#7\n#3 [done] Mend the fence\n  Updated 2026-12-24T02:27:36Z  Next: mended\n  Part of #2\n#4 [active] Sell the cider\n  Updated 2026-12-24T02:27:36Z  Next: Hand over\n  Transferred to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d\n#5 [active] Lend the ladder\n  Updated 2026-12-24T02:27:36Z  Next: Ask for it back\n  Transferred to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d\n#6 [active] Lend the ladder\n  Updated 2026-12-24T02:27:36Z  Next: Ask for it back\nEvents\n2026-12-24T02:27:37Z unclaimed /private/tmp/planar-fixture/orchard main c92ec2bde914811e609a8b6d2797dae3a60fd19a waiting in the queue\n2026-12-24T02:27:37Z human #6 Accepted authority from 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d#1 (906c9a60-4e33-4d11-9559-7edda4cc01f5)\n2026-12-24T02:27:37Z human #6 Transferred authority to 702f8171-7123-40a8-bc2c-6983d0c31fcc (906c9a60-4e33-4d11-9559-7edda4cc01f5)\n2026-12-24T02:27:37Z human #6 Accepted authority from 702f8171-7123-40a8-bc2c-6983d0c31fcc#5 (6c412a6b-aacb-4390-b069-64abac2de867)\n2026-12-24T02:27:37Z human #6 Transferred authority to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d (6c412a6b-aacb-4390-b069-64abac2de867)\n2026-12-24T02:27:37Z human #5 Transferred authority to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d (6c412a6b-aacb-4390-b069-64abac2de867)\n2026-12-24T02:27:37Z human #4 Transferred authority to 1d5771bd-2f3a-4c48-a05f-f52550fa4f2d (978f0264-d118-4b72-ad84-d4da9ec06ae3)\n2026-12-24T02:27:36Z unclaimed /private/tmp/planar-fixture/orchard main aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa #2 first cut\n2026-12-24T02:27:36Z cy no item\n2026-12-24T02:27:36Z human #2 Straße is flooded\n2026-12-24T02:27:36Z bo #3 complete generation 1: mended\n2026-12-24T02:27:36Z bo #3 claim generation 1\n2026-12-24T02:27:36Z ada #1 claim generation 1\n2026-01-02T03:04:05Z unclaimed /private/tmp/planar-fixture/orchard main d5e0634b370f395aa7c675d775d1bfba7ae5bbbe graft\n",
+ "facts": {
+  "facts": [
+   {
+    "key": "tree/pear/state",
+    "drift": true,
+    "sources": [
+     {
+      "source": "inspector",
+      "value": "blight",
+      "observed": true,
+      "set": "2026-12-24T02:27:37Z"
+     },
+     {
+      "source": "register",
+      "value": "healthy",
+      "observed": false,
+      "set": "2026-12-24T02:27:37Z"
+     }
+    ]
+   }
+  ]
+ },
+ "facts_text": "tree/pear/state (drift)\n  inspector (observed): blight (set 2026-12-24T02:27:37Z)\n  register (declared): healthy (set 2026-12-24T02:27:37Z)\n",
+ "drift": {
+  "facts": [
+   {
+    "key": "tree/pear/state",
+    "drift": true,
+    "sources": [
+     {
+      "source": "inspector",
+      "value": "blight",
+      "observed": true,
+      "set": "2026-12-24T02:27:37Z"
+     },
+     {
+      "source": "register",
+      "value": "healthy",
+      "observed": false,
+      "set": "2026-12-24T02:27:37Z"
+     }
+    ]
+   }
+  ]
+ },
+ "drift_text": "tree/pear/state (drift)\n  inspector (observed): blight (set 2026-12-24T02:27:37Z)\n  register (declared): healthy (set 2026-12-24T02:27:37Z)\n",
+ "repositories": {
+  "repositories": [
+   {
+    "clone": "/private/tmp/planar-fixture/orchard",
+    "added": "2026-12-24T02:27:37Z",
+    "scanned": "2026-12-24T02:27:37Z"
+   }
+  ]
+ },
+ "repositories_text": "/private/tmp/planar-fixture/orchard (added 2026-12-24T02:27:37Z, scanned 2026-12-24T02:27:37Z)\n",
+ "dependencies": [
+  {
+   "home": "",
+   "target": 3
+  },
+  {
+   "home": "elsewhere",
+   "target": 7
+  }
+ ],
+ "dependencies_text": "[{\"home\":\"\",\"target\":3},{\"home\":\"elsewhere\",\"target\":7}]\n"
+}

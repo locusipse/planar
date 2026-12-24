@@ -15,9 +15,6 @@ __pycache__/
 htmlcov/
 *.egg-info/
 
-/zig-out/
-/.zig-cache/
-
 # Operating system and editor files (git:no-generated-files)
 .DS_Store
 .idea/
@@ -25,5 +22,6 @@ htmlcov/
 *.swp
 *.swo
 
-# The Go program's builds
+# Builds: make build and make dist
 /go-out/
+/dist/

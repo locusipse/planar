@@ -1,0 +1,22 @@
+{
+ "facts": [
+  {
+   "drift": true,
+   "key": "k/v",
+   "sources": [
+    {
+     "observed": false,
+     "set": "TIME",
+     "source": "one",
+     "value": "a"
+    },
+    {
+     "observed": true,
+     "set": "TIME",
+     "source": "two",
+     "value": "b"
+    }
+   ]
+  }
+ ]
+}

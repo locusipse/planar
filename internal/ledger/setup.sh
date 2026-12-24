@@ -1,5 +1,5 @@
 # Check or install the post-commit hook without replacing an existing hook.
-# setup_hooks.zig embeds this script for sh -c and passes the repository,
+# hooks.go embeds this script for sh -c and passes the repository,
 # Planar executable, ledger directory and preview flag (yes to check, no to install).
 set -eu
 repo=$1

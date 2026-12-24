@@ -1,0 +1,44 @@
+{
+ "work_items": [
+  {
+   "created": "TIME",
+   "id": 1,
+   "links": [
+    {
+     "added": "TIME",
+     "kind": "doc",
+     "target": "docs/100%_literal"
+    }
+   ],
+   "next_step": "Read",
+   "prs": [],
+   "repos": [],
+   "status": "active",
+   "title": "Straße",
+   "updated": "TIME"
+  },
+  {
+   "created": "TIME",
+   "id": 2,
+   "links": [],
+   "next_step": "Stop",
+   "prs": [],
+   "repos": [],
+   "status": "done",
+   "title": "Closed",
+   "updated": "TIME"
+  },
+  {
+   "created": "TIME",
+   "id": 3,
+   "links": [],
+   "next_step": "Send",
+   "prs": [],
+   "repos": [],
+   "status": "active",
+   "title": "Move",
+   "transferred_to": "UUID",
+   "updated": "TIME"
+  }
+ ]
+}

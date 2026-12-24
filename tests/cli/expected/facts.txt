@@ -1,0 +1,3 @@
+k/v (drift)
+  one (declared): a (set TIME)
+  two (observed): b (set TIME)

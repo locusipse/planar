@@ -1,5 +1,8 @@
 # PRD: Planar's CLI on etcli
 
+> A historical record: the Zig program it describes was replaced by the Go program
+> in [cmd/planar](../../../cmd/planar/main.go).
+
 **Shape:** Forma Baseline 0.1.0. **Version:** v1, draft. **Predecessor:** none.
 
 **Sources** (each cited below by its tag):

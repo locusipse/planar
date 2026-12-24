@@ -1,0 +1,67 @@
+{
+ "database": "ROOT/ledger's home/ledger.db",
+ "drift": [],
+ "events": [
+  {
+   "actor": "worker",
+   "branch": null,
+   "commit_hash": null,
+   "id": 1,
+   "repo": null,
+   "summary": "claim generation 1",
+   "time": "TIME",
+   "work_item_id": 2
+  }
+ ],
+ "pr_check": false,
+ "problems": [],
+ "unclaimed_commits": [],
+ "work_items": [
+  {
+   "blocked_by": [
+    {
+     "home": "",
+     "target": 2
+    }
+   ],
+   "created": "TIME",
+   "id": 1,
+   "links": [
+    {
+     "added": "TIME",
+     "kind": "doc",
+     "target": "docs/spec.md"
+    }
+   ],
+   "next_step": "Review",
+   "part_of": {
+    "home": "",
+    "target": 2
+   },
+   "prs": [],
+   "repos": [
+    "/tmp/a"
+   ],
+   "status": "active",
+   "title": "Prepare café",
+   "updated": "TIME"
+  },
+  {
+   "claim": {
+    "expires": "TIME",
+    "generation": 1,
+    "holder": "worker",
+    "item": 2
+   },
+   "created": "TIME",
+   "id": 2,
+   "links": [],
+   "next_step": "Build",
+   "prs": [],
+   "repos": [],
+   "status": "active",
+   "title": "Next",
+   "updated": "TIME"
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "database": "ROOT/ledger/ledger.db",
+ "drift": [
+  {
+   "drift": true,
+   "key": "k/v",
+   "sources": [
+    {
+     "observed": false,
+     "set": "TIME",
+     "source": "one",
+     "value": "a"
+    },
+    {
+     "observed": true,
+     "set": "TIME",
+     "source": "two",
+     "value": "b"
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "actor": "unclaimed",
+   "branch": "main",
+   "commit_hash": "SHA",
+   "id": 1,
+   "repo": "ROOT/clone",
+   "summary": "seen once",
+   "time": "TIME",
+   "work_item_id": null
+  }
+ ],
+ "pr_check": false,
+ "problems": [],
+ "unclaimed_commits": [
+  {
+   "actor": "unclaimed",
+   "branch": "main",
+   "commit_hash": "SHA",
+   "id": 1,
+   "repo": "ROOT/clone",
+   "summary": "seen once",
+   "time": "TIME",
+   "work_item_id": null
+  }
+ ],
+ "work_items": []
+}

@@ -87,7 +87,7 @@ func TestOnlyStoreImportsTheDriver(t *testing.T) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", "vendor", "extern", "zig-out", ".zig-cache":
+			case ".git", "vendor":
 				return filepath.SkipDir
 			}
 			if path == filepath.Join(root, "internal", "store") {
@@ -111,68 +111,6 @@ func TestOnlyStoreImportsTheDriver(t *testing.T) {
 		return nil
 	})
 	must(t, err)
-}
-
-// The copies embedded here must not drift from the files the other programs
-// read, for as long as those exist.
-func TestEmbeddedCopies(t *testing.T) {
-	for copied, source := range map[string]string{
-		"record_commits.sql": "native/record_commits.sql",
-		"sqlx.sql":           "ledger/sqlx.sql",
-		"workspace_v1.sql":   "ledger/fixtures/workspace_v1.sql",
-	} {
-		want, err := os.ReadFile(filepath.Join(root, source))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		must(t, err)
-		got, err := os.ReadFile(filepath.Join("sql", copied))
-		must(t, err)
-		if !bytes.Equal(got, want) {
-			t.Errorf("sql/%s differs from %s", copied, source)
-		}
-	}
-}
-
-// The query files are the originals with every JSON subquery wrapped in json():
-// the driver's SQLite does not carry the JSON subtype out of a subquery.
-func TestQueryCopies(t *testing.T) {
-	spaces := func(b []byte) string { return strings.Join(strings.Fields(string(b)), " ") }
-	for _, name := range []string{"rows.sql", "orient.sql", "export.sql", "packet.sql", "facts.sql"} {
-		want, err := os.ReadFile(filepath.Join(root, "native", name))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		must(t, err)
-		got, err := os.ReadFile(filepath.Join("sql", name))
-		must(t, err)
-		if unwrap(spaces(got)) != unwrap(spaces(want)) {
-			t.Errorf("sql/%s differs from native/%s", name, name)
-		}
-	}
-}
-
-// unwrap removes each json( ) around a parenthesised subquery.
-func unwrap(sql string) string {
-	for {
-		start := strings.Index(sql, "json((")
-		if start < 0 {
-			return sql
-		}
-		depth := 0
-		for i := start + len("json"); i < len(sql); i++ {
-			switch sql[i] {
-			case '(':
-				depth++
-			case ')':
-				depth--
-			}
-			if depth == 0 {
-				sql = sql[:start] + sql[start+len("json("):i] + sql[i+1:]
-				break
-			}
-		}
-	}
 }
 
 func refused(t *testing.T, file string, down bool, want error) {

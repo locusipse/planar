@@ -4,23 +4,24 @@
 
 Planar is the ledger of in-flight work. It records who holds each piece of
 work and the context another person or agent needs to pick it up. It ships a
-standalone command-line program, a Python command-line program over the same
-SQLite database, a Git hook that captures commits, and the planar plugin:
-skills for Claude Code and Codex over the command line. It reads commits
+command-line program written in Go over a SQLite database, a Git hook that
+captures commits, and the planar plugin: skills for Claude Code and Codex over
+the command line. It reads commits
 from the Git repositories you track, so a commit needs no hook, and records
 facts from their sources and reports where they disagree.
 
 ## Status
 
-Status (2026-12-15): the standalone CLI is published as release
-[0.1.0-native.11](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.11)
-for macOS on Apple silicon and Linux on ARM64; other hosts build it from
-source. The Python CLI in `ledger/` and the standalone CLI read and write the
-same ledger, import and restore workspace exports, and hand authority over
-between ledger homes.
+Status (2026-12-23): Planar is one program, written in Go. The next release,
+0.2.0, is built from it for macOS and Linux on ARM64 and x86-64. It is not
+published yet. The published release is
+[0.1.0-native.11](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.11),
+the earlier executable, for macOS on Apple silicon and Linux on ARM64. Both
+read and write the same ledger.
 
-Since 0.1.0-native.9 the ledger scans the repositories you track and keeps
-facts with drift ([Tracking repositories and facts](#tracking-repositories-and-facts)).
+The ledger imports and restores workspace exports, hands authority over between
+ledger homes, scans the repositories you track and keeps facts with drift
+([Tracking repositories and facts](#tracking-repositories-and-facts)).
 
 The planar plugin (`plugins/planar/`) gives agents skills over the CLI. Its
 skills are checked by model-free tests (`make plugin-test`), and live runs on
@@ -32,18 +33,20 @@ branch. Their last versions are at the tags `planar-plugin-v0.1.0` and
 
 ## Getting started
 
-Download the executable for your host and `SHA256SUMS` from the
-[0.1.0-native.11 release](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.11).
-Run the matching command in your download directory and compare its output
-with the entry for that filename in `SHA256SUMS`.
+Download the file for your host and `SHA256SUMS` from a
+[release](https://github.com/locusipse/planar/releases). The x86-64 files come
+with the next release, 0.2.0; until then, an x86-64 host builds from source.
 
-| Host | Verify the download |
-|---|---|
-| macOS on Apple silicon | `shasum -a 256 planar-aarch64-macos` |
-| Linux on ARM64 | `sha256sum planar-aarch64-linux-musl` |
+| Host | File | Verify the download |
+|---|---|---|
+| macOS on Apple silicon | `planar-aarch64-macos` | `shasum -a 256 planar-aarch64-macos` |
+| Linux on ARM64 | `planar-aarch64-linux-musl` | `sha256sum planar-aarch64-linux-musl` |
+| macOS on x86-64 (from 0.2.0) | `planar-x86_64-macos` | `shasum -a 256 planar-x86_64-macos` |
+| Linux on x86-64 (from 0.2.0) | `planar-x86_64-linux-musl` | `sha256sum planar-x86_64-linux-musl` |
 
-Once the checksum matches, install the executable at a persistent path.
-For example, on macOS:
+Compare the output with the entry for that file in `SHA256SUMS`. Once the
+checksum matches, install the file at a persistent path. For example, on macOS
+on Apple silicon:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
@@ -52,27 +55,30 @@ install -m 755 planar-aarch64-macos "$HOME/.local/bin/planar"
 "$HOME/.local/bin/planar" --directory ./work-ledger orient --offline
 ```
 
+To upgrade, replace the file at the same path. The ledger needs no change, and
+hooks installed by `setup-hooks` keep working.
+
 Every command names its ledger with `--directory DIR`, `--database FILE` or
 `--ledger PATH` (a directory or a database file). `PLANAR_LEDGER` supplies
 `--ledger` when none of the three is given, so with
 `export PLANAR_LEDGER=./work-ledger` the last line above is
-`planar orient --offline`. The standalone binary reads it; the Python CLI
-does not.
+`planar orient --offline`.
 
-On Linux, use `planar-aarch64-linux-musl` as the source for `install`.
-The binary includes SQLite. Scanning and capture require Git. For a source build,
-run `git submodule update --init` once, then `make native`.
+The program includes SQLite. Scanning and capture require Git.
 
-The Python CLI is also available from this checkout with Python 3.12 or newer:
-
-```sh
-ledger/planar --directory ./work-ledger import workspace-export.json
-ledger/planar --directory ./work-ledger history --search handoff
-```
+To build from source, install Go and run `make build`; the program is
+`go-out/planar`. `go.mod` names the toolchain and the dependencies are in
+`vendor/`, so no C compiler is needed.
 
 Choose a private directory outside a tracked working tree. A new ledger can
-also start empty. Run `ledger/planar --help` for
-writes, commit attribution, exports and the read-only snapshot reader.
+start empty, or load a workspace export:
+
+```sh
+planar --directory ./work-ledger import workspace-export.json
+planar --directory ./work-ledger history --search handoff
+```
+
+Run `planar --help` for writes, commit attribution and exports.
 
 ## Tracking repositories and facts
 
@@ -128,9 +134,11 @@ part of `export`, which stays the workspace's version 1 format.
 
 | Path | Holds |
 |---|---|
-| `ledger/` | The Python CLI, store, repository scan and facts (`observe.py`), Git hook, migration reader and tests |
-| `native/` | The standalone Zig CLI |
+| `cmd/planar/` | The command line |
+| `internal/` | The ledger, the storage boundary and the output formats |
 | `migrations/` | The ledger's SQL migrations ([catalog](migrations/README.md)) |
+| `tests/` | Black-box tests of the command line, and the SQLx check |
+| `vendor/` | The Go dependencies |
 | `plugins/planar/` | The [planar plugin](plugins/planar/README.md): orient, claim commits, track work items, hand work to another home, search history, all through the CLI |
 | `evals/ledger/` | The planar plugin's model-free tests |
 
@@ -141,7 +149,7 @@ The repository marketplace, `.claude-plugin/marketplace.json`, points to
 
 | Document | What it covers |
 |---|---|
-| [Development commands](docs/guides/development.md) | Ledger and plugin tests, and installing the plugin |
+| [Development commands](docs/guides/development.md) | Building, tests, release files and installing the plugin |
 | [History](docs/history.md) | The original Planar and its archive |
 | [Changelog](CHANGELOG.md) | What changed in each release |
 | [Contributing](CONTRIBUTING.md) | How to contribute |

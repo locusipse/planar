@@ -1,0 +1,22 @@
+{
+ "events": [],
+ "work_items": [
+  {
+   "created": "TIME",
+   "id": 1,
+   "links": [
+    {
+     "added": "TIME",
+     "kind": "doc",
+     "target": "docs/100%_literal"
+    }
+   ],
+   "next_step": "Read",
+   "prs": [],
+   "repos": [],
+   "status": "active",
+   "title": "Straße",
+   "updated": "TIME"
+  }
+ ]
+}

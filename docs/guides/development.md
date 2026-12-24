@@ -7,48 +7,57 @@ This guide adds the detail of the ledger and plugin targets.
 Run commands from the repository root or the worktree containing the Makefile.
 `make` defaults to `make help`.
 
-## Ledger
+## Build
 
-Run `make ledger-test` for the work ledger, the repository scan, facts and
-Git hook integration.
+The program needs only Go: `go.mod` names the toolchain and the dependencies
+are in `vendor/`. No C compiler is needed.
 
-The scan and facts scenarios are written once, in `ledger/observe_cases.py`.
-`ledger/test_observe.py` runs them on the Python CLI, and `native/test_cli.py`
-(`make native-test`) on the executable, next to a check that both CLIs print
-the same JSON and text. Each scenario makes its own Git repositories in a
-temporary directory and needs only `git`; none calls the network. The
-native handler tests in `native/handlers_test.zig` cover facts and the scan on
-a temporary ledger.
+- `make build` builds `go-out/planar`.
+- `make dist` builds the release files into `dist/`, with their checksums in
+  `dist/SHA256SUMS`. The Linux files are statically linked.
 
-Schema changes are new migration pairs in `migrations/`; `make sqlx-test`
-applies and reverts them with `sqlx` and the executable.
+| File | Host |
+|---|---|
+| `planar-aarch64-macos` | macOS on Apple silicon |
+| `planar-x86_64-macos` | macOS on x86-64 |
+| `planar-aarch64-linux-musl` | Linux on ARM64 |
+| `planar-x86_64-linux-musl` | Linux on x86-64 |
 
-## The Go program
+The version is the `version` constant in `cmd/planar/main.go`. Neither Git
+ignored folder, `go-out/` or `dist/`, is committed, and no target publishes a
+release.
 
-The Go program in `cmd/planar/` and `internal/` is to replace the Zig
-executable and behaves the same. It needs only Go: `go.mod` names the
-toolchain and the dependencies are in `vendor/`.
+The workflow `.github/workflows/ledger.yml` runs `sql-lint`, `test`,
+`plugin-test`, `sqlx-test` and `dist`. It runs only when started by hand.
 
-- `make go-build` builds `go-out/planar`.
-- `make go-test` builds it, then runs gofmt, `go vet`, `go test ./...` and
-  `native/test_cli.py` on it.
-- `make go-matrix` cross-compiles it to `go-out/<os>-<arch>/planar` for darwin
-  and linux, arm64 and amd64.
+## Tests
 
-With `PLANAR_ORACLE` set to a released `planar`, `go test ./...` also compares
-the two, each on a ledger in a temporary folder. `make sqlx-test` and
-`make plugin-test` build the Zig executable. To check the Go program instead,
-run `sh native/test_sqlx.sh go-out/planar` and
-`PLANAR_BIN="$PWD/go-out/planar" python3 -m unittest discover -s evals/ledger -t .`.
+`make test` builds the program, then runs gofmt, `go vet`, `go test ./...` and
+the black-box tests in `tests/cli/` on the built program. Those tests need
+Python's standard library and Git, use temporary folders and call no network.
+`PLANAR_BIN` names another executable for them.
 
-One difference is known. Started with standard output closed (`>&-`), the Zig
-executable fails with `WriteFailed`; the Go program succeeds, because the Go
-runtime opens `/dev/null` in its place.
+- `tests/cli/expected/` holds expected results, with paths, times, IDs and
+  commit hashes replaced by names. They were written from the Python CLI that
+  Planar started as; change one only when the behavior is meant to change.
+- `tests/cli/released/` holds a ledger, packets, an export and a hook written
+  by release 0.1.0-native.11 from invented data. `test_compat.py` checks that
+  the program still reads them.
+- With `PLANAR_ORACLE` set to a released `planar`, `go test ./...` and
+  `tests/cli` also compare the two, each on a ledger in a temporary folder.
+
+`make sqlx-test` applies and reverts the migrations in `migrations/` with both
+`sqlx` and the program. `make sql-lint` runs SQLFluff on the migrations and on
+`internal/store/sql/`.
+
+One difference from the releases up to 0.1.0-native.11 is known. Started with
+standard output closed (`>&-`), those fail with `WriteFailed`; the program now
+succeeds, because the Go runtime opens `/dev/null` in its place.
 
 ## The planar plugin
 
 Run `make plugin-test` after changing `plugins/planar/` or `evals/ledger/`. It
-builds the native CLI and runs the plugin's model-free tests with it: every
+builds the CLI and runs the plugin's model-free tests with it: every
 `planar` line in a skill or reference must parse, no plugin file may name a
 private path or a lease command, each skill's command sequence must give the
 expected ledger state on a scratch ledger, and the manifests and skills must

@@ -20,8 +20,8 @@ import (
 	"github.com/locusipse/planar/internal/store"
 )
 
-// version is what --version prints.
-const version = "planar 0.1.0-native.11"
+// version is the release this program belongs to.
+const version = "0.2.0"
 
 func main() {
 	syscall.Umask(0o077)
@@ -40,7 +40,7 @@ func run(argv []string, lookup func(string) (string, bool), stdout, stderr io.Wr
 		return 1
 	}
 	if len(argv) == 2 && argv[1] == "--version" {
-		if _, err := io.WriteString(stdout, version+"\n"); err != nil {
+		if _, err := io.WriteString(stdout, "planar "+version+"\n"); err != nil {
 			return unwritten(stderr)
 		}
 		return 0

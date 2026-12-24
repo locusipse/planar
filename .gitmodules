@@ -1,3 +1,0 @@
-[submodule "extern/etcli-zig"]
-	path = extern/etcli-zig
-	url = ../etcli-zig.git

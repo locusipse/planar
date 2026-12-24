@@ -4,6 +4,21 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- Planar is now written in Go. The Zig program, the Python CLI in `ledger/`
+  and the `extern/etcli-zig` submodule are removed. A source build needs only
+  Go: `make build` writes `go-out/planar`, and `make dist` writes the release
+  files.
+- Add builds for x86-64: `planar-x86_64-macos` and
+  `planar-x86_64-linux-musl`, beside the ARM64 files, which keep their names.
+- Ledgers need no change. Ledgers, exports, transfer packets, pending hook
+  receipts and hooks installed by the earlier executable keep working when the
+  executable is replaced in place.
+- One known difference: started with standard output closed (`>&-`), the
+  program succeeds where the earlier executable failed with `WriteFailed`.
+- A hook installed by the Python CLI's `setup-hooks` runs a script in
+  `ledger/`, so it no longer records anything. In that repository, run
+  `git config --unset core.hooksPath`, then `planar setup-hooks` again.
+
 ## v0.1.0-native.11 (2026-12-16)
 
 - Scan the tracked repositories in parallel (#66). `sync` and the scan at the

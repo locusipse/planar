@@ -1,3 +1,0 @@
-#!/bin/sh
-# Publish the receipt before Git exits. Database ingestion can finish later.
-exec python3 "$(dirname "$0")/../capture.py" enqueue

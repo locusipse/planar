@@ -80,7 +80,7 @@ func TestExitCodesAndText(t *testing.T) {
 		code           int
 		stdout, stderr string
 	}{
-		{[]string{"--version"}, 0, "planar 0.1.0-native.11\n", ""},
+		{[]string{"--version"}, 0, "planar 0.2.0\n", ""},
 		{[]string{"list"}, 2, "", "error: flag group violation: ledger (required_exactly_one) [--ledger, --directory, --database] [in: planar list]\n"},
 		{[]string{"claim", "9", "--holder", "h", "--directory", dir}, 1, "", "error: planar: UnknownWorkItem\n"},
 		{[]string{"list", "--json", "--directory", dir}, 0, "{\"work_items\":[]}\n", ""},

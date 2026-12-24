@@ -5,21 +5,19 @@ them from this repository.
 
 ## Prerequisites
 
-- Zig, at the version pinned in [.zig-version](.zig-version), for the
-  standalone CLI (`make native`).
-- Python 3.12 or newer for the Python CLI in `ledger/`.
+- Go; [go.mod](go.mod) names the toolchain. No C compiler is needed.
+- Python 3.12 or newer, standard library only, for the command-line and plugin
+  tests.
 - Git, for the repository scan, commit capture and their tests.
-- The linters the native checks run (SQLFluff, Zig fmt and ZLint), and the
-  `sqlx` command-line tool for `make sqlx-test`; see the
-  [routing table](AGENTS.md#context-routing-table).
+- SQLFluff for `make sql-lint`, and the SQLite-enabled `sqlx` command-line tool
+  for `make sqlx-test`.
 
 ## Build and test
 
-Run the commands in [AGENTS.md](AGENTS.md#development-commands) and the ones
-its [routing table](AGENTS.md#context-routing-table) names for the area you
-change before pushing. They are the gate: CI does not run by itself. The
-[development guide](docs/guides/development.md) has the detail of the ledger
-and plugin targets.
+Run `make build` and `make test`, and the commands the
+[routing table](AGENTS.md#context-routing-table) names for the area you change,
+before pushing. They are the gate: CI does not run by itself. The
+[development guide](docs/guides/development.md) has the detail of each target.
 
 ## Pull requests
 
