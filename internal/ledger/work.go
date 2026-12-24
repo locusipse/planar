@@ -45,6 +45,7 @@ func (e *Env) Work(at Location, command Command, args store.WorkArgs) (string, e
 			return "", ErrInvalidLeaseDuration
 		}
 	}
+	at.reads = command == Dependencies
 	p, err := e.Paths(at)
 	if err != nil {
 		return "", err

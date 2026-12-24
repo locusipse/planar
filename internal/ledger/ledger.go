@@ -21,6 +21,8 @@ type Env struct {
 	// Stderr receives what a command reports while it goes on, and the
 	// diagnostics of a failed child process.
 	Stderr io.Writer
+	// Lookup reads the environment, for Planar's home.
+	Lookup func(string) (string, bool)
 }
 
 // The failures decided here. Their text is the name the command line prints.
@@ -39,6 +41,7 @@ const (
 	ErrInvalidInteger          = store.Error("InvalidSnapshotInteger")
 	ErrInvalidLeaseDuration    = store.Error("InvalidLeaseDuration")
 	ErrInvalidLedgerUUID       = store.Error("InvalidLedgerUuid")
+	ErrInvalidPlanarHome       = store.Error("InvalidPlanarHome")
 	ErrInvalidList             = store.Error("InvalidSnapshotList")
 	ErrInvalidSnapshot         = store.Error("InvalidSnapshot")
 	ErrInvalidString           = store.Error("InvalidSnapshotString")

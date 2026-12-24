@@ -298,8 +298,9 @@ class LedgerTest(unittest.TestCase):
         with closing(sqlite3.connect(path)) as db:
             rows = db.execute("SELECT version,typeof(checksum),length(checksum) "
                               "FROM _sqlx_migrations ORDER BY version").fetchall()
-            self.assertEqual(rows, [(n, "blob", 48) for n in range(1, 6)])
-        for dropped in (("facts",), ("repository_heads", "repositories"), ("clones",)):
+            self.assertEqual(rows, [(n, "blob", 48) for n in range(1, 7)])
+        registry = ("project_links", "project_repositories", "projects", "workspaces", "registry")
+        for dropped in (registry, ("facts",), ("repository_heads", "repositories"), ("clones",)):
             self.assertTrue(all(self.table(path, name) for name in dropped))
             self.cli("migrate", "down")
             self.assertFalse(any(self.table(path, name) for name in dropped))
@@ -317,7 +318,7 @@ class LedgerTest(unittest.TestCase):
         self.assertNotEqual(self.cli("list", check=False).returncode, 0)
         self.assertNotEqual(self.cli("migrate", "down", check=False).returncode, 0)
         with closing(sqlite3.connect(path)) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (5,))
+            self.assertEqual(db.execute("SELECT count(*) FROM _sqlx_migrations").fetchone(), (6,))
 
     def test_snapshot_retry_and_restore_authority(self):
         title = "Café 🧭\n\x7f"
@@ -533,7 +534,6 @@ class LedgerTest(unittest.TestCase):
             ("claim", "1"),
         ]
         runs = [self.cli(*args, check=False) for args in usage]
-        runs.append(subprocess.run([BINARY, "list"], capture_output=True, text=True))
         runs.append(subprocess.run([BINARY, "--directory", self.directory, "--database", self.root / "other.db", "list"],
                                    capture_output=True, text=True))
         for result in runs:
@@ -575,8 +575,10 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(found("migracion"), [])
 
     def bare(self, *args, ledger=None):
-        """Run the binary with no ledger flag, PLANAR_LEDGER set to `ledger` or unset."""
+        """Run the binary with no ledger flag, PLANAR_LEDGER set to `ledger` or unset,
+        and its home in the test's folder."""
         env = {k: v for k, v in os.environ.items() if k != "PLANAR_LEDGER"}
+        env.update(HOME=str(self.root), PLANAR_HOME=str(self.root / "home"))
         if ledger is not None:
             env["PLANAR_LEDGER"] = str(ledger)
         return subprocess.run([BINARY, *args], capture_output=True, text=True, env=env)
@@ -602,11 +604,11 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(both.returncode, 2)
 
     def test_ledger_missing_or_not_found(self):
-        """No ledger is a usage error; a --ledger path that does not exist is refused."""
-        none = self.bare("list")
-        self.assertEqual(none.returncode, 2)
-        self.assertEqual(len(none.stderr.splitlines()), 1)
-        self.assertTrue(none.stderr.startswith("error:"))
+        """With no ledger named the home's is read; a --ledger path that does not exist
+        is refused."""
+        none = self.bare("--json", "list")
+        self.assertEqual((none.returncode, none.stdout), (0, '{"work_items":[]}\n'))
+        self.assertFalse((self.root / "home").exists())
         missing = self.bare("list", ledger=self.root / "nowhere")
         self.assertEqual((missing.returncode, missing.stderr), (1, "error: planar: LedgerNotFound\n"))
         self.assertFalse((self.root / "nowhere").exists())

@@ -4,13 +4,23 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- Add a home directory, `PLANAR_HOME` or `~/.planar`. A ledger command that
+  names no ledger uses the database there, where it used to be refused.
+  Naming two ledgers is still refused; the message now says
+  `mutually_exclusive`.
+- Add the registry of projects in the home: `which`, `project` and
+  `workspace` ([the guide](docs/guides/registry.md)). It holds folders,
+  repository paths, links between projects and workspaces.
+- A new migration adds the registry's tables to every ledger the program opens.
+  Releases up to 0.1.0-native.11 then refuse that file as `UnknownMigration`;
+  `planar migrate down`, run once, makes it readable to them again.
 - Planar is now written in Go. The Zig program, the Python CLI in `ledger/`
   and the `extern/etcli-zig` submodule are removed. A source build needs only
   Go: `make build` writes `go-out/planar`, and `make dist` writes the release
   files.
 - Add builds for x86-64: `planar-x86_64-macos` and
   `planar-x86_64-linux-musl`, beside the ARM64 files, which keep their names.
-- Ledgers need no change. Ledgers, exports, transfer packets, pending hook
+- Ledgers, exports, transfer packets, pending hook
   receipts and hooks installed by the earlier executable keep working when the
   executable is replaced in place.
 - One known difference: started with standard output closed (`>&-`), the

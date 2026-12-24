@@ -373,6 +373,7 @@ func (e *Env) RepoAdd(at Location, path string) (clone string, err error) {
 // RepoRemove stops tracking the clone path belongs to; its recorded commits
 // stay.
 func (e *Env) RepoRemove(at Location, path string) (clone string, err error) {
+	at.reads = true
 	err = e.with(at, true, func(_ Paths, db *store.Ledger) error {
 		resolved, err := e.canonical(resolve(e.Cwd, path))
 		if err != nil {
@@ -393,6 +394,7 @@ func (e *Env) RepoRemove(at Location, path string) (clone string, err error) {
 
 // RepoList is the document of the tracked repositories.
 func (e *Env) RepoList(at Location) (jsontext.Value, error) {
+	at.reads = true
 	var text string
 	err := e.with(at, true, func(_ Paths, db *store.Ledger) (err error) {
 		text, err = db.Repositories()
@@ -407,6 +409,7 @@ func (e *Env) RepoList(at Location) (jsontext.Value, error) {
 // Sync scans every tracked repository, or the clone of repo, and returns what
 // each scan did.
 func (e *Env) Sync(at Location, repo *string) (jsontext.Value, error) {
+	at.reads = true
 	var results []scanResult
 	err := e.with(at, true, func(_ Paths, db *store.Ledger) error {
 		var only *string
@@ -457,6 +460,7 @@ func (e *Env) FactSet(at Location, key, value, source string, observed bool) err
 
 // FactUnset removes what source says of key.
 func (e *Env) FactUnset(at Location, key, source string) error {
+	at.reads = true
 	return e.with(at, true, func(_ Paths, db *store.Ledger) error {
 		removed, err := db.UnsetFact(key, source)
 		if err == nil && !removed {
@@ -469,6 +473,7 @@ func (e *Env) FactUnset(at Location, key, source string) error {
 // Facts is the facts document of key, or of all keys when key is ""; with
 // driftOnly, of the keys whose sources disagree.
 func (e *Env) Facts(at Location, key string, driftOnly bool) (jsontext.Value, error) {
+	at.reads = true
 	var text string
 	err := e.with(at, true, func(_ Paths, db *store.Ledger) (err error) {
 		text, err = db.Facts(key, driftOnly)

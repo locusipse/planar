@@ -76,11 +76,16 @@ class ReleasedLedgerTest(Case):
             with self.subTest(name=name):
                 self.assertEqual(self.run_json(directory, *args), EXPECTED[name])
                 self.assertEqual(self.cli(directory, *args).stdout, EXPECTED[name + "_text"])
-        # The queued receipt was recorded, and the ledger needed no change.
+        # The queued receipt was recorded, and the only change to the ledger is
+        # the migration that adds the registry's tables.
         self.assertEqual(list((directory / "pending").glob("*")), [])
         self.assertIn("waiting in the queue",
                       [e["summary"] for e in self.run_json(directory, "history")["events"]])
-        self.assertEqual((self.rows(directory, SCHEMA), self.rows(directory, HISTORY)), before)
+        schema, history = before
+        self.assertEqual([row for row in self.rows(directory, SCHEMA) if row in schema], schema)
+        applied = self.rows(directory, HISTORY)
+        self.assertEqual(applied[:len(history)], history)
+        self.assertEqual([row[:2] for row in applied[len(history):]], [(6, "registry")])
         self.assertEqual(self.run_json(directory, "home"), EXPECTED["home"])
 
     def test_it_exports_the_same_document_and_restores_it(self):

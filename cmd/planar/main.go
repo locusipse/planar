@@ -46,7 +46,10 @@ func run(argv []string, lookup func(string) (string, bool), stdout, stderr io.Wr
 		return 0
 	}
 	out := bufio.NewWriter(stdout)
-	c := &cli{env: &ledger.Env{Cwd: cwd, Stderr: stderr}, out: out}
+	c := &cli{
+		env: &ledger.Env{Cwd: cwd, Stderr: stderr, Lookup: lookup}, out: out,
+		ledgerFlag: slices.ContainsFunc(argv, isLedgerFlag),
+	}
 	root := c.root()
 	code := etcli.Run(context.Background(), root, etcli.Options{
 		Args:      plainIntegers(root, argv),
@@ -136,6 +139,10 @@ func report(w io.Writer, err error) {
 	var database *store.DatabaseError
 	if errors.As(err, &database) {
 		io.WriteString(w, "error: planar: "+database.Message+"\n")
+	}
+	var held *ledger.HeldError
+	if errors.As(err, &held) {
+		io.WriteString(w, "error: planar: "+safe(held.Path)+" is held by project "+named(held.By.ID, held.By.Name)+"\n")
 	}
 	name := ledger.ErrorName(err)
 	if errors.Is(err, syscall.EPIPE) {

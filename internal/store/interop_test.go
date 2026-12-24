@@ -65,6 +65,16 @@ func same(t *testing.T, got, want string) {
 	}
 }
 
+// older reverts the newest migration, which released programs do not have
+// and so refuse, leaving the schema they read and write.
+func older(t *testing.T, file string) {
+	t.Helper()
+	l, err := Open(file, true)
+	must(t, err)
+	must(t, l.Commit())
+	must(t, l.Close())
+}
+
 // fill has the released program write a ledger with every table in use.
 func fill(t *testing.T, run func(string, ...string) string, file string) {
 	t.Helper()
@@ -91,6 +101,7 @@ func compare(t *testing.T, run func(string, ...string) string, l *Ledger, file s
 	must(t, err)
 	must(t, l.Commit())
 	must(t, l.Close())
+	older(t, file)
 	parsed(t, list, run(file, "list", "--all"))
 	parsed(t, history, run(file, "history"))
 	parsed(t, `{"facts":`+facts+`}`, run(file, "facts"))
@@ -123,6 +134,7 @@ func TestReadsReleasedLedger(t *testing.T) {
 	must(t, err)
 	must(t, l.Commit())
 	must(t, l.Close())
+	older(t, file)
 	// orient adds drift to the document after the query.
 	oriented := run(file, "orient", "--offline", "--no-scan")
 	if before, _, found := strings.Cut(oriented, `,"drift":`); !found {
@@ -142,17 +154,24 @@ func TestReleasedReadsOurLedger(t *testing.T) {
 	run := oracle(t)
 	ours, theirs := create(t), filepath.Join(t.TempDir(), "ledger.db")
 	run(theirs, "list")
-	a, b := open(t, ours), open(t, theirs)
+	older(t, ours)
+	a, err := connect(ours)
+	must(t, err)
+	b, err := connect(theirs)
+	must(t, err)
 	for _, query := range []string{schemaQuery, historyQuery, "PRAGMA user_version", "PRAGMA application_id", "PRAGMA page_size", "PRAGMA auto_vacuum", "PRAGMA encoding"} {
 		if got, want := value(t, a, query), value(t, b, query); got != want {
 			t.Errorf("%s:\n%s\n%s", query, got, want)
 		}
 	}
+	must(t, a.Close())
 	must(t, b.Close())
+	a = open(t, ours)
 	newItem(t, a, "ours é", "/é")
 	must(t, a.SetFact("k", "s", "v", false))
 	must(t, a.Commit())
 	must(t, a.Close())
+	older(t, ours)
 	run(ours, "new", "theirs", "--next", "n")
 	compare(t, run, open(t, ours), ours)
 }
@@ -160,10 +179,17 @@ func TestReleasedReadsOurLedger(t *testing.T) {
 func TestUpgradesLegacyAsReleased(t *testing.T) {
 	run := oracle(t)
 	ours, theirs := legacy(t, ""), legacy(t, "")
-	a := open(t, ours)
-	must(t, a.Commit())
+	upgraded := open(t, ours)
+	must(t, upgraded.Commit())
+	must(t, upgraded.Close())
+	older(t, ours)
+	a, err := connect(ours)
+	must(t, err)
+	defer a.Close()
 	run(theirs, "list")
-	b := open(t, theirs)
+	b, err := connect(theirs)
+	must(t, err)
+	defer b.Close()
 	for _, query := range []string{schemaQuery, historyQuery, "PRAGMA user_version", "PRAGMA application_id"} {
 		if got, want := value(t, a, query), value(t, b, query); got != want {
 			t.Errorf("%s:\n%s\n%s", query, got, want)
@@ -199,7 +225,10 @@ func waits(t *testing.T, action func() error, release func()) {
 func TestReleasedWaitsForOurLock(t *testing.T) {
 	run := oracle(t)
 	file := create(t)
-	l := open(t, file)
+	older(t, file)
+	l, err := connect(file)
+	must(t, err)
+	must(t, l.Begin(true))
 	waits(t, func() error { run(file, "list"); return nil }, func() {
 		must(t, l.Commit())
 		must(t, l.Close())
