@@ -8,7 +8,7 @@ PLANAR_REPO_ROOT := $(CURDIR)
 export PLANAR_REPO_ROOT HOST
 
 help:
-	@printf '%s\n' 'Planar developer commands:' '  zig-lint / sql-lint / sqlx-test  Check first-party Zig, SQL and migration interoperability' '  check-zig-latest  Compare compiler pin with upstream stable (online)' '  native / native-test  Build and verify the standalone Zig ledger' '  ledger-test   Test the standalone work ledger and its Git integration' '  plugin-test   Build the native CLI and run the planar plugin'"'"'s model-free tests' '  install / uninstall HOST=codex|claude  Install/remove the planar plugin in one host' '  install-codex / uninstall-codex  Install/remove the local plugin in Codex' '  install-claude / uninstall-claude Install/remove the local plugin in Claude Code'
+	@printf '%s\n' 'Planar developer commands:' '  zig-lint / sql-lint / sqlx-test  Check first-party Zig, SQL and migration interoperability' '  check-zig-latest  Compare compiler pin with upstream stable (online)' '  native / native-test  Build and verify the standalone Zig ledger' '  go-build / go-test  Build and verify the Go program' '  go-matrix     Cross-compile the Go program for darwin and linux, arm64 and amd64' '  ledger-test   Test the standalone work ledger and its Git integration' '  plugin-test   Build the native CLI and run the planar plugin'"'"'s model-free tests' '  install / uninstall HOST=codex|claude  Install/remove the planar plugin in one host' '  install-codex / uninstall-codex  Install/remove the local plugin in Codex' '  install-claude / uninstall-claude Install/remove the local plugin in Claude Code'
 
 ledger-test:
 	python3 -m unittest discover -s ledger
@@ -75,3 +75,20 @@ native-test: native zig-lint sql-lint
 .PHONY: sqlx-test
 sqlx-test: native
 	sh native/test_sqlx.sh $(NATIVE_OUT)/planar
+
+# The Go program. Output goes to go-out/, which Git ignores.
+GO ?= go
+GO_BUILD = CGO_ENABLED=0 $(GO) build -trimpath
+GO_PLATFORMS = darwin-arm64 darwin-amd64 linux-arm64 linux-amd64
+.PHONY: go-build go-test go-matrix
+go-build:
+	$(GO_BUILD) -o go-out/planar ./cmd/planar
+go-test: go-build
+	@unformatted=$$(gofmt -l cmd internal migrations) && test -z "$$unformatted" || { echo "gofmt: $$unformatted" >&2; exit 1; }
+	CGO_ENABLED=0 $(GO) vet ./...
+	CGO_ENABLED=0 $(GO) test ./...
+	python3 native/test_cli.py go-out/planar
+go-matrix: $(GO_PLATFORMS:%=go-matrix-%)
+# The stem is <os>-<arch>.
+go-matrix-%:
+	GOOS=$(word 1,$(subst -, ,$*)) GOARCH=$(word 2,$(subst -, ,$*)) $(GO_BUILD) -o go-out/$*/planar ./cmd/planar

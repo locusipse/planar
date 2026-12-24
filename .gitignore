@@ -24,3 +24,6 @@ htmlcov/
 .vscode/
 *.swp
 *.swo
+
+# The Go program's builds
+/go-out/

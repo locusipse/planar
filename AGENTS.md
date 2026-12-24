@@ -25,6 +25,7 @@ Find the area you're touching and read that source of truth first.
 | A verb of the native CLI: its flags, arguments and handler | `native/handlers/<domain>/<verb>.zig`, grouped in [native/handlers.zig](native/handlers.zig) and called from `runCommand` in [native/main.zig](native/main.zig); the [Zig CLI standard](https://github.com/locusipse/project-standards/blob/main/zig/docs/cli.md). Run `make native-test`. |
 | The etcli submodule and its pin | `extern/etcli-zig` ([etcli-zig](https://github.com/locusipse/etcli-zig)); the rule for `extern/` in [project-standards dependencies](https://github.com/locusipse/project-standards/blob/main/general/dependencies.md). Never edit it here; move the pin in its own change. |
 | Why and how the standalone CLI moved onto etcli-zig (done; etcli pinned at a release tag, now `v0.4.0`) | [specs/cli-on-etcli/v1/](specs/cli-on-etcli/v1/prd.md), a Baseline-shaped spec: requirements, design, layout, checks and tasks. |
+| The Go program that is to replace the Zig executable: its storage boundary, the only code with SQL or the SQLite driver | [internal/store](internal/store/store.go); the command tree is [cmd/planar/tree.go](cmd/planar/tree.go). Run `make go-test`; set `PLANAR_ORACLE` to a released `planar` to compare the two ([development guide](docs/guides/development.md#the-go-program)). |
 | SQL schema changes | [Migration catalog](migrations/README.md), [shared SQL standard](https://github.com/locusipse/project-standards/blob/main/general/sql-migrations.md). Run `make sqlx-test` for cross-client apply/revert. The historical workspace DDL in `ledger/fixtures/workspace_v1.sql` identifies original v1 databases during native upgrades. |
 | Local work ledger, migration and command contracts | Run `python3 -m unittest discover -s ledger`. |
 | Ledger authority transfer and packet replay | [Native implementation](native/transfer.zig). Run `make native-test ledger-test`. |
@@ -54,6 +55,14 @@ Register every new top-level doc in this table or from a linked document.
   `git submodule update --init` once after cloning, before `make native`.
   `extern/` holds only locusipse repositories, pinned by the submodule; never
   edit them here. SQLite stays vendored in `native/vendor/`.
+- `cmd/planar/` and `internal/` are the Go program, with dependencies in
+  `vendor/`. It runs every command of the Zig executable; `cmd/planar/` is its
+  command line.
+  `internal/store/sql/` holds its statements; `migrations/embed.go` embeds the
+  migrations for it. `internal/ledger/` is what each command does,
+  `internal/view/` how results are printed and `internal/jsontext/` the JSON
+  reader and writer. `internal/ledger/` holds copies of `native/casefold.tsv`
+  and `native/setup.sh`; a test compares them.
 - `specs/` holds Forma specs for changes to this repository.
 
 - `plugins/planar/` is the planar plugin root: skills over the public CLI.
