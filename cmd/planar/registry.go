@@ -169,11 +169,30 @@ func safe(s string) string {
 	return strconv.Quote(s)
 }
 
-func named(id, name string) string {
+// A quoting is how the text that others gave is printed beside planar's own
+// words: IDs and names of projects and workspaces, names of repositories, and
+// titles, paths and next steps.
+type quoting struct{ name, repository, text func(string) string }
+
+// asGiven quotes only what cannot be printed.
+var asGiven = quoting{safe, safe, safe}
+
+func (q quoting) named(id, name string) string {
 	if name == "" {
-		return safe(id)
+		return q.name(id)
 	}
-	return safe(id) + " (" + safe(name) + ")"
+	return q.name(id) + " (" + q.name(name) + ")"
+}
+
+func named(id, name string) string { return asGiven.named(id, name) }
+
+// required is a required project: what planar says of one that is not
+// registered is not quoted as a name is.
+func (q quoting) required(r ledger.Requirement) string {
+	if r.Name == nil {
+		return q.name(r.Project) + " (unknown here)"
+	}
+	return q.named(r.Project, *r.Name)
 }
 
 func behind(versions *int64, resolves bool) string {
@@ -187,27 +206,25 @@ func behind(versions *int64, resolves bool) string {
 	return text
 }
 
-func printProject(w io.Writer, p ledger.Project) {
-	fmt.Fprintf(w, "%s\n  Folder: %s\n", named(p.ID, p.Name), safe(p.Folder))
+func printProject(w io.Writer, p ledger.Project) { asGiven.project(w, p) }
+
+func (q quoting) project(w io.Writer, p ledger.Project) {
+	fmt.Fprintf(w, "%s\n  Folder: %s\n", q.named(p.ID, p.Name), q.text(p.Folder))
 	if p.Workspace != nil {
-		fmt.Fprintf(w, "  Workspace: %s\n", safe(*p.Workspace))
+		fmt.Fprintf(w, "  Workspace: %s\n", q.name(*p.Workspace))
 	}
 	for _, r := range p.Repositories {
 		missing := ""
 		if !r.Present {
 			missing = " (missing)"
 		}
-		fmt.Fprintf(w, "  Repository: %s %s%s\n", safe(r.Name), safe(r.Path), missing)
+		fmt.Fprintf(w, "  Repository: %s %s%s\n", q.repository(r.Name), q.text(r.Path), missing)
 	}
 	for _, r := range p.Requires {
-		name := "unknown here"
-		if r.Name != nil {
-			name = *r.Name
-		}
-		fmt.Fprintf(w, "  Requires: %s, %s\n", named(r.Project, name), behind(r.VersionsBehind, r.Resolves))
+		fmt.Fprintf(w, "  Requires: %s, %s\n", q.required(r), behind(r.VersionsBehind, r.Resolves))
 	}
 	for _, r := range p.RequiredBy {
-		fmt.Fprintf(w, "  Required by: %s, %s\n", named(r.Project, r.Name), behind(r.VersionsBehind, r.Resolves))
+		fmt.Fprintf(w, "  Required by: %s, %s\n", q.named(r.Project, r.Name), behind(r.VersionsBehind, r.Resolves))
 	}
 }
 
@@ -279,16 +296,24 @@ func (c *cli) which(a *whichArgs) (answer, error) {
 }
 
 func (c *cli) listProjects(*registryArgs) (answer, error) {
-	id, projects, err := c.env.Projects()
-	var registry *string
-	if id != "" {
-		registry = &id
+	return projectsAnswer(c.env.Projects())
+}
+
+// registryID is the registry's ID in a document, null for none.
+func registryID(id string) *string {
+	if id == "" {
+		return nil
 	}
+	return &id
+}
+
+// projectsAnswer is what project list prints.
+func projectsAnswer(id string, projects []ledger.Project, err error) (answer, error) {
 	return answer{struct {
 		Version  int              `json:"version"`
 		Registry *string          `json:"registry"`
 		Projects []ledger.Project `json:"projects"`
-	}{registryVersion, registry, projects}, func(w io.Writer) {
+	}{registryVersion, registryID(id), projects}, func(w io.Writer) {
 		if len(projects) == 0 {
 			fmt.Fprintln(w, "nothing registered")
 		}
@@ -306,10 +331,14 @@ func (c *cli) showProject(a *projectArgs) (answer, error) {
 		Items   []ledger.InFlight `json:"items"`
 	}{registryVersion, p, items}, func(w io.Writer) {
 		printProject(w, p)
-		for _, item := range items {
-			fmt.Fprintf(w, "  In flight: #%d [%s] %s\n    Next: %s\n", item.ID, safe(item.Status), safe(item.Title), safe(item.NextStep))
-		}
+		asGiven.work(w, items)
 	}}, err
+}
+
+func (q quoting) work(w io.Writer, items []ledger.InFlight) {
+	for _, item := range items {
+		fmt.Fprintf(w, "  In flight: #%d [%s] %s\n    Next: %s\n", item.ID, safe(item.Status), q.text(item.Title), q.text(item.NextStep))
+	}
 }
 
 // registry is the commands on the registry of projects.
@@ -333,6 +362,13 @@ func (c *cli) registry() []etcli.Cmd {
 		return a.Json, a.Directory, a.Database, a.Ledger
 	}
 	return []etcli.Cmd{
+		leaf(handle(c, plain, c.showMap), etcli.Cmd{
+			Name: "map", Desc: "Show the map of projects: a terminal screen, or plain lines",
+			LongDesc: "Show the map of projects: workspaces and projects, links, and work in flight. It writes nothing.\n" +
+				"On a terminal it is a screen: ? shows the keys, r reads again, and o opens the selected\n" +
+				"project with the forma on PATH (forma project open ID).\n" +
+				"Elsewhere it prints plain lines; with --json, one document of the whole map for programs.",
+		}),
 		leaf(handle(c, func(a *whichArgs) (bool, *string, *string, *string) { return a.Json, a.Directory, a.Database, a.Ledger }, c.which), etcli.Cmd{
 			Name: "which", Desc: "Say which project a directory belongs to",
 			Positionals: []etcli.Positional{{Name: "dir", Optional: true, Desc: "The directory (default: the current one)"}},

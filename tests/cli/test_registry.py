@@ -420,6 +420,22 @@ class InFlightTest(Case):
                                     "repositories": [str(app)]})
         self.assertIn("  In flight: #1 [active] direct\n    Next: n\n", self.planar("project", "show", "p").stdout)
 
+    def test_a_path_registered_to_one_project_may_be_a_checkout_of_anothers_clone(self):
+        app = self.repo("app")
+        early, later = self.root / "early", self.repo("later")
+        self.tell("p", f"app={app}")
+        # Told before anything was there, and told of a clone that is then replaced.
+        self.tell("q", f"early={early}")
+        self.tell("r", f"later={later}")
+        shutil.rmtree(later)
+        for branch, tree in (("e", early), ("l", later)):
+            self.git(app, "worktree", "add", "-q", tree, "-b", branch)
+        for tree in (early, later):
+            self.assertEqual(self.planar("new", tree.name, "--next", "n", "--repo", tree).returncode, 0)
+        for project, titles in (("p", ["early", "later"]), ("q", ["early"]), ("r", ["later"])):
+            self.assertEqual([i["title"] for i in self.ask("project", "show", project)["items"]], titles, project)
+        self.assertIn("    Project: p, q\n", self.planar("map").stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

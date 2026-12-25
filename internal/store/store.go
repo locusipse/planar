@@ -82,7 +82,14 @@ func message(err error) string {
 }
 
 // Ledger is an open ledger database.
-type Ledger struct{ conn *sqlite3.Conn }
+type Ledger struct {
+	conn          *sqlite3.Conn
+	addedRegistry bool
+}
+
+// AddedRegistry reports that opening applied the migration that makes the
+// registry, which the file holds only once that is committed.
+func (l *Ledger) AddedRegistry() bool { return l.addedRegistry }
 
 // MkdirAll is os.MkdirAll, except that a part that exists and is no directory,
 // such as a link to nothing, is always ENOTDIR, and the root directory is

@@ -137,6 +137,7 @@ func (l *Ledger) migrate(down bool) error {
 		if err := l.exec(script.up); err != nil {
 			return err
 		}
+		l.addedRegistry = l.addedRegistry || script.description == "registry"
 		if err := l.run("INSERT INTO _sqlx_migrations(version,description,success,checksum,execution_time) VALUES (?,?,1,unhex(?),?)",
 			strconv.Itoa(script.version), script.description, script.checksum,
 			strconv.FormatInt(time.Since(start).Nanoseconds(), 10)); err != nil {

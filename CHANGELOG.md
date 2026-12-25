@@ -11,6 +11,11 @@ What changed in each release of Planar, newest first.
 - Add the registry of projects in the home: `which`, `project` and
   `workspace` ([the guide](docs/guides/registry.md)). It holds folders,
   repository paths, links between projects and workspaces.
+- Add `planar map`, a terminal screen of the projects, their links and the work
+  in flight, which opens a project in Forma when `forma` is on `PATH`
+  ([the guide](docs/guides/registry.md#the-map)). It only reads, and with
+  `--json` prints the whole map for programs. It brings the
+  dependency `etui-go` and what that needs, vendored with their licences.
 - A new migration adds the registry's tables to every ledger the program opens.
   Releases up to 0.1.0-native.11 then refuse that file as `UnknownMigration`;
   `planar migrate down`, run once, makes it readable to them again.
