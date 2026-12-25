@@ -33,6 +33,7 @@ The registry is always the home's. A registry command given `--ledger`,
 | Command | What it does |
 |---|---|
 | `map` | [The map](#the-map): a terminal screen of projects, links and work in flight |
+| `explorer [--port N] [--no-open]` | [The web page](#the-web-page) over the map, run by the separate program `planar-explorer` |
 | `which [DIR]` | The project a directory belongs to (default: the current one) |
 | `project tell ID --folder PATH [--name NAME] [--repo NAME[=PATH]]...` | Record everything known of a project |
 | `project add ID --folder PATH [--name NAME]` | Add a project that is not there yet |
@@ -185,6 +186,34 @@ terminal too, one [document of the whole map](#for-programs).
 
 Exit codes and the refusal of `--ledger`, `--directory` and `--database` are
 those of the other registry commands.
+
+## The web page
+
+`planar explorer [--port N] [--no-open]` opens a web page over the same map. The
+page is a separate program, `planar-explorer`, which needs Node.js 22 or later.
+`planar explorer` runs it in the foreground with the options given and exits
+with its code; Ctrl-C ends it. The command becomes the program, so signals and
+the terminal are the program's.
+
+The program is the first of these:
+
+1. the one `PLANAR_EXPLORER` names;
+2. `planar-explorer` in the folder of the running `planar`; when `planar` was
+   started through a link, the folder of the real file, then the link's;
+3. `planar-explorer` on `PATH`.
+
+An older program that is also named `planar-explorer` does not take these
+options and prints its own usage. When it is the one found, name the page's
+program with `PLANAR_EXPLORER`, or remove the old one.
+
+A `PLANAR_EXPLORER` that names no program is a failure, and nothing else is
+tried. Without the program the command says so and fails with
+`ExplorerUnavailable`. Planar needs it for nothing else.
+
+The page asks the `planar` that started it, named in `PLANAR_EXPLORER_PLANAR`
+when that is not already set, for `map --json` on the same home. As `map` does,
+`explorer` refuses `--ledger`, `--directory` and `--database`: set
+`PLANAR_HOME` for another home.
 
 ## For programs
 

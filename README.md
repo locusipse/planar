@@ -144,7 +144,11 @@ planar project tell game --folder ~/projects/game --repo app=~/src/game
 planar which                       # from anywhere inside ~/src/game
 planar project show game           # with the work in flight on it
 planar map                         # all of it on one terminal screen
+planar explorer                    # all of it on a local web page
 ```
+
+The [web page](docs/guides/registry.md#the-web-page) is a separate program,
+`planar-explorer`; everything else works without it.
 
 [The home and the registry of projects](docs/guides/registry.md) has the
 commands, the [map](docs/guides/registry.md#the-map) and the JSON contract.

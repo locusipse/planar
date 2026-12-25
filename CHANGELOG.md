@@ -16,6 +16,9 @@ What changed in each release of Planar, newest first.
   ([the guide](docs/guides/registry.md#the-map)). It only reads, and with
   `--json` prints the whole map for programs. It brings the
   dependency `etui-go` and what that needs, vendored with their licences.
+- Add `planar explorer`, which opens the web page over the map by running the
+  separate program `planar-explorer`
+  ([the guide](docs/guides/registry.md#the-web-page)).
 - A new migration adds the registry's tables to every ledger the program opens.
   Releases up to 0.1.0-native.11 then refuse that file as `UnknownMigration`;
   `planar migrate down`, run once, makes it readable to them again.

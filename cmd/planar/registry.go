@@ -369,6 +369,18 @@ func (c *cli) registry() []etcli.Cmd {
 				"project with the forma on PATH (forma project open ID).\n" +
 				"Elsewhere it prints plain lines; with --json, one document of the whole map for programs.",
 		}),
+		leaf(handle(c, func(a *explorerArgs) (bool, *string, *string, *string) {
+			return a.Json, a.Directory, a.Database, a.Ledger
+		}, c.explore), etcli.Cmd{
+			Name: "explorer", Desc: "Open the web page over the map of projects",
+			LongDesc: "Open the web page over the map of projects: runs the program planar-explorer until it ends,\n" +
+				"with Ctrl-C, and exits with its code. The program is the one PLANAR_EXPLORER names, else\n" +
+				"planar-explorer beside planar, else on PATH. The page asks this planar (PLANAR_EXPLORER_PLANAR).",
+			Flags: []etcli.Flag{
+				{Long: "--port", ValueName: "N", Desc: "Listen on this port of 127.0.0.1"},
+				{Long: "--no-open", Kind: etcli.Bool, Default: false, Desc: "Print the address and do not open a browser"},
+			},
+		}),
 		leaf(handle(c, func(a *whichArgs) (bool, *string, *string, *string) { return a.Json, a.Directory, a.Database, a.Ledger }, c.which), etcli.Cmd{
 			Name: "which", Desc: "Say which project a directory belongs to",
 			Positionals: []etcli.Positional{{Name: "dir", Optional: true, Desc: "The directory (default: the current one)"}},

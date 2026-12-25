@@ -148,6 +148,10 @@ func report(w io.Writer, err error) {
 	if errors.As(err, &held) {
 		io.WriteString(w, "error: planar: "+safe(held.Path)+" is held by project "+named(held.By.ID, held.By.Name)+"\n")
 	}
+	var explorer *explorerError
+	if errors.As(err, &explorer) {
+		io.WriteString(w, "error: planar: "+explorer.why+"\n")
+	}
 	name := ledger.ErrorName(err)
 	if errors.Is(err, syscall.EPIPE) {
 		name = "WriteFailed"
