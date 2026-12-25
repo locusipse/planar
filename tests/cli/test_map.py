@@ -79,10 +79,57 @@ In flight
     Project: p1
     Next: start
 """)
+        self.ask("map")
+        self.assertEqual(self.files(), before)
+        self.assertFalse(self.said.exists())
+
+    def test_json_is_the_whole_map(self):
+        app = self.repo("app")
+        gone = str(self.root / "gone")
+        self.project("p1")
+        self.ask("project", "repo", "set", "p1", "app", app)
+        self.tell("p2", "lib=" + gone)
+        for id in ("p3", "p4", "p5"):
+            self.project(id)
+        # p3 and p4 require each other.
+        self.ask("project", "tell-links", "p3", "--requires", "p4=2", "--requires", "p5=unknown")
+        self.ask("project", "tell-links", "p4", "--requires", "p3=0")
+        self.ask("project", "tell-links", "p5", "--requires", "away=0,broken")
+        self.ask("workspace", "add", "games")
+        self.ask("workspace", "add", "idle")
+        self.ask("workspace", "put", "games", "p1")
+        for args in (("Write it", "--next", "start", "--repo", app),
+                     ("Done", "--next", "no", "--status", "done", "--repo", app),
+                     ("Loose", "--next", "any", "--status", "blocked")):
+            self.assertEqual(self.planar("new", *args).returncode, 0)
+        before = self.files()
         document = self.ask("map")
         self.assertEqual(self.files(), before)
-        self.assertEqual(document, self.ask("project", "list"))
-        self.assertFalse(self.said.exists())
+
+        listed = self.ask("project", "list")
+        self.assertEqual(list(document), ["version", "registry", "projects", "workspaces", "links", "items"])
+        self.assertEqual((document["version"], document["registry"]), (1, listed["registry"]))
+        projects = document["projects"]
+        # Each project is what project show gives, and two members more.
+        for project, known in zip(projects, listed["projects"], strict=True):
+            shown = self.ask("project", "show", known["id"])
+            self.assertEqual(project, {**shown["project"], "items": shown["items"],
+                                       "folder_present": project["folder_present"], "state": project["state"]})
+        self.assertEqual({p["id"]: (p["state"], p["folder_present"]) for p in projects},
+                         {"p1": ("ok", True), "p2": ("gone", False), "p3": ("behind", True),
+                          "p4": ("ok", True), "p5": ("broken", True)})
+        self.assertEqual(document["workspaces"], self.ask("workspace", "list")["workspaces"])
+        self.assertEqual([(link["from"], link["to"], link["state"]) for link in document["links"]],
+                         [("p5", "away", "broken"), ("p3", "p4", "behind"),
+                          ("p3", "p5", "unknown"), ("p4", "p3", "current")])
+        self.assertEqual(document["links"][0], {"from": "p5", "to": "away", "name": None, "known": False,
+                                                "versions_behind": 0, "resolves": False, "state": "broken"})
+        self.assertEqual(document["items"], [
+            {"id": 1, "status": "active", "title": "Write it", "next_step": "start",
+             "repositories": [str(app)], "projects": [{"id": "p1", "name": ""}]},
+            {"id": 3, "status": "blocked", "title": "Loose", "next_step": "any",
+             "repositories": [], "projects": []},
+        ])
 
     def test_a_ledger_is_refused_and_an_empty_home_left_absent(self):
         for args in (("--directory", "a"), ("--database", "b"), ("--ledger", "c")):

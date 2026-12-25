@@ -180,9 +180,8 @@ screen says why and stays. Planar needs Forma for nothing else.
 ### Without a terminal
 
 With standard input or output not a terminal, or `TERM=dumb`, `map` draws
-nothing and prints the same facts as plain lines. With `--json` it prints the
-document of `project list`, on a terminal too, except that on a ledger no
-command has brought up to date its `registry` is null.
+nothing and prints the same facts as plain lines. With `--json` it prints, on a
+terminal too, one [document of the whole map](#for-programs).
 
 Exit codes and the refusal of `--ledger`, `--directory` and `--database` are
 those of the other registry commands.
@@ -247,6 +246,19 @@ project forget
 every workspace command
   {"version":1,"workspaces":[{"name","projects":[{"id","name"}]}]}
 
+map
+  {"version":1,"registry":ID|null,
+   "projects":[PROJECT + {"folder_present":BOOL,
+                          "items":[{"id":N,"status","title","next_step",
+                                    "repositories":[PATH]}],
+                          "state":"ok"|"behind"|"broken"|"gone"}],
+   "workspaces":[{"name","projects":[{"id","name"}]}],
+   "links":[{"from":ID,"to":ID,"name":NAME|null,"known":BOOL,
+             "versions_behind":N|null,"resolves":BOOL,
+             "state":"broken"|"behind"|"unknown"|"current"}],
+   "items":[{"id":N,"status","title","next_step","repositories":[PATH],
+             "projects":[{"id","name"}]}]}
+
 PROJECT
   {"id","name","folder","workspace":NAME|null,
    "repositories":[{"name","path","present":BOOL}],
@@ -258,7 +270,19 @@ PROJECT
 `name` is `""` for a project told none. `present` says whether the path is a
 directory now. `registry` is a random ID made with the home's database, and
 null while there is none: a program that keeps it can tell that the registry it
-told before is gone or is another.
+told before is gone or is another. `map` also gives a null `registry` on a
+ledger no command has brought up to date.
+
+The document of `map` is read at once: the registry and the items come from one
+reading of the database. A project's `items` are those `project show` lists.
+The top-level `items` are every item in flight, with `"projects":[]` and maybe
+`"repositories":[]` for one that names no project. `workspaces` includes the
+empty ones. A project's `state` is the first that holds of `gone` (its folder
+or a repository is not there), `broken` and `behind` (a link of it is), else
+`ok`. `links` is every requirement, `from` the project that has it, `to` the
+required one: the broken ones first, then those behind, then `unknown` (behind
+by an unknown number), then `current`. `name` and `known` are those of
+`requires`. A `state` word may be added without changing the version.
 
 Text output prints a name or path that has unprintable characters quoted and
 escaped.

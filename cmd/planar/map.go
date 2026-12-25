@@ -121,11 +121,7 @@ func (c *cli) showMap(a *registryArgs) (answer, error) {
 		return answer{}, err
 	}
 	if a.Json {
-		projects := []ledger.Project{}
-		for _, p := range m.Projects {
-			projects = append(projects, p.Project)
-		}
-		return projectsAnswer(m.Registry, projects, nil)
+		return answer{document: mapDocumentOf(m)}, nil
 	}
 	plain := answer{text: func(w io.Writer) { printMap(w, m) }}
 	out, ok := c.stdout.(*os.File)
@@ -145,6 +141,49 @@ func (c *cli) showMap(a *registryArgs) (answer, error) {
 		return answer{}, err
 	}
 	return answer{text: func(io.Writer) {}}, nil
+}
+
+// A mapDocument is the whole map for programs: the members of the document of
+// project list, with more about each project, and the rest of the map.
+type mapDocument struct {
+	Version    int                 `json:"version"`
+	Registry   *string             `json:"registry"`
+	Projects   []mapProject        `json:"projects"`
+	Workspaces []ledger.Workspace  `json:"workspaces"`
+	Links      []mapLink           `json:"links"`
+	Items      []ledger.MappedItem `json:"items"`
+}
+
+type mapProject struct {
+	ledger.MappedProject
+	State string `json:"state"`
+}
+
+// A mapLink is one requirement, with the project that has it and its state.
+type mapLink struct {
+	From           string  `json:"from"`
+	To             string  `json:"to"`
+	Name           *string `json:"name"`
+	Known          bool    `json:"known"`
+	VersionsBehind *int64  `json:"versions_behind"`
+	Resolves       bool    `json:"resolves"`
+	State          string  `json:"state"`
+}
+
+// mapDocumentOf has the states and the order of links that the screen shows.
+func mapDocumentOf(m ledger.Map) mapDocument {
+	d := mapDocument{Version: registryVersion, Registry: registryID(m.Registry), Projects: []mapProject{},
+		Workspaces: m.Workspaces, Links: []mapLink{}, Items: m.Items}
+	for _, p := range m.Projects {
+		state, _ := projectState(p)
+		d.Projects = append(d.Projects, mapProject{p, state})
+	}
+	for _, l := range links(m) {
+		state, _ := l.state()
+		d.Links = append(d.Links, mapLink{From: l.from.ID, To: l.to.Project, Name: l.to.Name, Known: l.to.Known,
+			VersionsBehind: l.to.VersionsBehind, Resolves: l.to.Resolves, State: state})
+	}
+	return d
 }
 
 // A mapSource gives the screen one reading of the map. The screen asks for the

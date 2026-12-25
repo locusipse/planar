@@ -306,7 +306,7 @@ func inPlay(db *store.Ledger) ([]InFlight, map[string]string, error) {
 	}
 	items := []InFlight{}
 	for _, item := range list.Items {
-		var repos []string
+		repos := []string{}
 		for _, raw := range item.Repos {
 			var path string
 			// A path that is not UTF-8 is written as an array of its bytes.

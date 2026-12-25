@@ -124,7 +124,7 @@ func TestMapOfAnEmptyHome(t *testing.T) {
 		t.Error("an empty home has links or work")
 	}
 	wants(t, h.run("map"), "nothing registered\n"+howToAdd+"\n")
-	wants(t, h.run("map", "--json"), "{\"version\":1,\"registry\":null,\"projects\":[]}\n")
+	wants(t, h.run("map", "--json"), "{\"version\":1,\"registry\":null,\"projects\":[],\"workspaces\":[],\"links\":[],\"items\":[]}\n")
 	if _, err := os.Stat(h.env["PLANAR_HOME"]); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the home was made: %v", err)
 	}

@@ -299,17 +299,21 @@ func (c *cli) listProjects(*registryArgs) (answer, error) {
 	return projectsAnswer(c.env.Projects())
 }
 
+// registryID is the registry's ID in a document, null for none.
+func registryID(id string) *string {
+	if id == "" {
+		return nil
+	}
+	return &id
+}
+
 // projectsAnswer is what project list prints.
 func projectsAnswer(id string, projects []ledger.Project, err error) (answer, error) {
-	var registry *string
-	if id != "" {
-		registry = &id
-	}
 	return answer{struct {
 		Version  int              `json:"version"`
 		Registry *string          `json:"registry"`
 		Projects []ledger.Project `json:"projects"`
-	}{registryVersion, registry, projects}, func(w io.Writer) {
+	}{registryVersion, registryID(id), projects}, func(w io.Writer) {
 		if len(projects) == 0 {
 			fmt.Fprintln(w, "nothing registered")
 		}
@@ -363,7 +367,7 @@ func (c *cli) registry() []etcli.Cmd {
 			LongDesc: "Show the map of projects: workspaces and projects, links, and work in flight. It writes nothing.\n" +
 				"On a terminal it is a screen: ? shows the keys, r reads again, and o opens the selected\n" +
 				"project with the forma on PATH (forma project open ID).\n" +
-				"Elsewhere it prints plain lines; with --json, the document of project list.",
+				"Elsewhere it prints plain lines; with --json, one document of the whole map for programs.",
 		}),
 		leaf(handle(c, func(a *whichArgs) (bool, *string, *string, *string) { return a.Json, a.Directory, a.Database, a.Ledger }, c.which), etcli.Cmd{
 			Name: "which", Desc: "Say which project a directory belongs to",

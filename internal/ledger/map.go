@@ -18,14 +18,14 @@ type Map struct {
 // work in flight on it.
 type MappedProject struct {
 	Project
-	FolderPresent bool
-	Work          []InFlight
+	FolderPresent bool       `json:"folder_present"`
+	Work          []InFlight `json:"items"`
 }
 
 // MappedItem is a work item in flight and the projects it names.
 type MappedItem struct {
 	InFlight
-	Projects []ProjectRef
+	Projects []ProjectRef `json:"projects"`
 }
 
 // Map reads the registry and the work in flight of the home ledger. It writes
@@ -59,7 +59,7 @@ func (e *Env) Map() (Map, error) {
 		m.Projects = append(m.Projects, MappedProject{Project: project, FolderPresent: isDirectory(project.Folder), Work: []InFlight{}})
 	}
 	for i, owners := range e.owners(reg, items, clones) {
-		item := MappedItem{InFlight: items[i]}
+		item := MappedItem{InFlight: items[i], Projects: []ProjectRef{}}
 		for _, id := range owners {
 			project := &m.Projects[index[id]]
 			project.Work = append(project.Work, items[i])
