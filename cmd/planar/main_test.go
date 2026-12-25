@@ -27,6 +27,22 @@ func TestTree(t *testing.T) {
 	}
 }
 
+// The guide's table of commands has a row for every registry command.
+func TestGuideListsTheRegistryCommands(t *testing.T) {
+	guide, err := os.ReadFile("../../docs/guides/registry.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, table, _ := strings.Cut(string(guide), "\n## Commands\n")
+	table, _, _ = strings.Cut(table, "\nA project's ID")
+	for _, command := range (&cli{}).registry() {
+		row := "\n| `" + command.Name
+		if !strings.Contains(table, row+"`") && !strings.Contains(table, row+" ") {
+			t.Errorf("no row for %s", command.Name)
+		}
+	}
+}
+
 // Each command line is one a reader of the help might type.
 func TestExamplesParse(t *testing.T) {
 	for _, line := range []string{
@@ -66,6 +82,8 @@ func TestExamplesParse(t *testing.T) {
 		"setup-hooks --repo ../planar --dry-run",
 		"which ../planar",
 		"map",
+		"explorer",
+		"explorer --port 0 --no-open",
 		"project tell P1 --folder forma/p1 --name One --repo app=../app --repo lib",
 		"project add P1 --folder forma/p1",
 		"project update P1 --name One",
@@ -171,7 +189,7 @@ func TestCommandLineAsReleased(t *testing.T) {
 		paths = append(paths, path)
 		for _, child := range cmd.Cmds {
 			// The released program has no registry.
-			if len(path) == 0 && (child.Name == "map" || child.Name == "which" || child.Name == "project" || child.Name == "workspace") {
+			if len(path) == 0 && (child.Name == "map" || child.Name == "explorer" || child.Name == "which" || child.Name == "project" || child.Name == "workspace") {
 				continue
 			}
 			walk(child, append(path[:len(path):len(path)], child.Name))

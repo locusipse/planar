@@ -36,7 +36,10 @@ The workflow `.github/workflows/ledger.yml` runs `sql-lint`, `test`,
 the black-box tests in `tests/cli/` on the built program. Those tests need
 Python's standard library and Git, use temporary folders and call no network.
 `terminal.py` runs the program in a pseudo-terminal for the tests of
-`planar map`, with a stand-in for `forma`.
+`planar map`, with a stand-in for `forma`, and of `planar explorer`, with a
+stand-in for `planar-explorer`. One test builds the real page from the checkout
+of it that `PLANAR_EXPLORER_REPO` names, and is skipped when that is unset; it
+needs Node.js 22 or later and npm, which may download the development tools.
 `PLANAR_BIN` names another executable for them. A released program refuses a
 ledger with migrations newer than its own, so the comparisons revert the newest
 migration before it reads a file this program wrote.
