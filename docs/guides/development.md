@@ -23,6 +23,28 @@ a temporary ledger.
 Schema changes are new migration pairs in `migrations/`; `make sqlx-test`
 applies and reverts them with `sqlx` and the executable.
 
+## The Go program
+
+The Go program in `cmd/planar/` and `internal/` is to replace the Zig
+executable and behaves the same. It needs only Go: `go.mod` names the
+toolchain and the dependencies are in `vendor/`.
+
+- `make go-build` builds `go-out/planar`.
+- `make go-test` builds it, then runs gofmt, `go vet`, `go test ./...` and
+  `native/test_cli.py` on it.
+- `make go-matrix` cross-compiles it to `go-out/<os>-<arch>/planar` for darwin
+  and linux, arm64 and amd64.
+
+With `PLANAR_ORACLE` set to a released `planar`, `go test ./...` also compares
+the two, each on a ledger in a temporary folder. `make sqlx-test` and
+`make plugin-test` build the Zig executable. To check the Go program instead,
+run `sh native/test_sqlx.sh go-out/planar` and
+`PLANAR_BIN="$PWD/go-out/planar" python3 -m unittest discover -s evals/ledger -t .`.
+
+One difference is known. Started with standard output closed (`>&-`), the Zig
+executable fails with `WriteFailed`; the Go program succeeds, because the Go
+runtime opens `/dev/null` in its place.
+
 ## The planar plugin
 
 Run `make plugin-test` after changing `plugins/planar/` or `evals/ledger/`. It
