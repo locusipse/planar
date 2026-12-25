@@ -1,0 +1,99 @@
+{
+ "events": [
+  {
+   "actor": "lee",
+   "branch": null,
+   "commit_hash": null,
+   "id": 6,
+   "repo": null,
+   "summary": "complete generation 2: shipped",
+   "time": "TIME",
+   "work_item_id": 1
+  },
+  {
+   "actor": "lee",
+   "branch": null,
+   "commit_hash": null,
+   "id": 5,
+   "repo": null,
+   "summary": "claim generation 2",
+   "time": "TIME",
+   "work_item_id": 1
+  },
+  {
+   "actor": "sam",
+   "branch": null,
+   "commit_hash": null,
+   "id": 4,
+   "repo": null,
+   "summary": "release generation 1: next person",
+   "time": "TIME",
+   "work_item_id": 1
+  },
+  {
+   "actor": "sam",
+   "branch": null,
+   "commit_hash": null,
+   "id": 3,
+   "repo": null,
+   "summary": "renew generation 1",
+   "time": "TIME",
+   "work_item_id": 1
+  },
+  {
+   "actor": "sam",
+   "branch": null,
+   "commit_hash": null,
+   "id": 2,
+   "repo": null,
+   "summary": "observation",
+   "time": "TIME",
+   "work_item_id": 1
+  },
+  {
+   "actor": "sam",
+   "branch": null,
+   "commit_hash": null,
+   "id": 1,
+   "repo": null,
+   "summary": "claim generation 1",
+   "time": "TIME",
+   "work_item_id": 1
+  }
+ ],
+ "work_items": [
+  {
+   "created": "TIME",
+   "id": 1,
+   "links": [
+    {
+     "added": "TIME",
+     "kind": "pr",
+     "target": "https://example.org/1"
+    },
+    {
+     "added": "TIME",
+     "kind": "pr",
+     "target": "https://example.org/2"
+    },
+    {
+     "added": "TIME",
+     "kind": "doc",
+     "target": "spec.md"
+    }
+   ],
+   "next_step": "shipped",
+   "prs": [
+    "https://example.org/1",
+    "https://example.org/2"
+   ],
+   "repos": [
+    "alpha",
+    "ß"
+   ],
+   "status": "done",
+   "title": "held",
+   "updated": "TIME"
+  }
+ ]
+}

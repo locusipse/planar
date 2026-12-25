@@ -1,0 +1,8 @@
+{
+ "branch": "main",
+ "clone": "ROOT/repo",
+ "commit_hash": "SHA",
+ "repo": "ROOT/repo",
+ "summary": "mixed publishers",
+ "time": "TIME"
+}

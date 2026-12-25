@@ -1,0 +1,60 @@
+{
+ "dependencies": [
+  {
+   "home": "UUID",
+   "target": 1
+  }
+ ],
+ "destination": "UUID",
+ "events": [
+  {
+   "actor": "human",
+   "branch": null,
+   "commit_hash": "abc",
+   "repo": "repo",
+   "summary": "source history",
+   "time": "TIME"
+  },
+  {
+   "actor": "agent",
+   "branch": null,
+   "commit_hash": null,
+   "repo": null,
+   "summary": "claim generation 1",
+   "time": "TIME"
+  },
+  {
+   "actor": "agent",
+   "branch": null,
+   "commit_hash": null,
+   "repo": null,
+   "summary": "Transferred authority to UUID (UUID)",
+   "time": "TIME"
+  }
+ ],
+ "generation": 1,
+ "links": [
+  {
+   "added": "TIME",
+   "kind": "other",
+   "target": "spec.md"
+  }
+ ],
+ "parent": {
+  "home": "UUID",
+  "target": 1
+ },
+ "receipt": "UUID",
+ "source": "UUID",
+ "version": 1,
+ "work_item": {
+  "created": "TIME",
+  "id": 2,
+  "next_step": "resume",
+  "prs": "[]",
+  "repos": "[]",
+  "status": "active",
+  "title": "café 🧭",
+  "updated": "TIME"
+ }
+}

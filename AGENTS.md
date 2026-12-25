@@ -4,11 +4,11 @@ Guidance for coding agents working in this repository.
 
 ## What this repository is
 
-Planar ships a SQLite-backed work ledger in `ledger/`. Its standalone CLI
-tracks work across sessions and ledger homes. Run `make ledger-test` after
-changing the ledger. The planar plugin in `plugins/planar/` gives Claude Code
-and Codex skills over that CLI; run `make plugin-test` after changing it.
-Planar drives no spec and no orchestration.
+Planar ships a SQLite-backed work ledger: a command-line program written in Go
+that tracks work across sessions and ledger homes. Run `make test` after
+changing it. The planar plugin in `plugins/planar/` gives Claude Code and Codex
+skills over that CLI; run `make plugin-test` after changing it. Planar drives no
+spec and no orchestration.
 
 The earlier Planar, a command-line tool backed by SQLite, is archived
 read-only at [rdrsss/planar-archive](https://github.com/rdrsss/planar-archive).
@@ -21,20 +21,18 @@ Find the area you're touching and read that source of truth first.
 
 | If the work is about… | Read first |
 |---|---|
-| Standalone executable and toolchain | [Zig standards](https://github.com/locusipse/project-standards/blob/main/zig/README.md). Run `make native-test ledger-test` (including SQLFluff, Zig fmt and ZLint); `make check-zig-latest` checks the release pin online. |
-| A verb of the native CLI: its flags, arguments and handler | `native/handlers/<domain>/<verb>.zig`, grouped in [native/handlers.zig](native/handlers.zig) and called from `runCommand` in [native/main.zig](native/main.zig); the [Zig CLI standard](https://github.com/locusipse/project-standards/blob/main/zig/docs/cli.md). Run `make native-test`. |
-| The etcli submodule and its pin | `extern/etcli-zig` ([etcli-zig](https://github.com/locusipse/etcli-zig)); the rule for `extern/` in [project-standards dependencies](https://github.com/locusipse/project-standards/blob/main/general/dependencies.md). Never edit it here; move the pin in its own change. |
-| Why and how the standalone CLI moved onto etcli-zig (done; etcli pinned at a release tag, now `v0.4.0`) | [specs/cli-on-etcli/v1/](specs/cli-on-etcli/v1/prd.md), a Baseline-shaped spec: requirements, design, layout, checks and tasks. |
-| The Go program that is to replace the Zig executable: its storage boundary, the only code with SQL or the SQLite driver | [internal/store](internal/store/store.go); the command tree is [cmd/planar/tree.go](cmd/planar/tree.go). Run `make go-test`; set `PLANAR_ORACLE` to a released `planar` to compare the two ([development guide](docs/guides/development.md#the-go-program)). |
-| SQL schema changes | [Migration catalog](migrations/README.md), [shared SQL standard](https://github.com/locusipse/project-standards/blob/main/general/sql-migrations.md). Run `make sqlx-test` for cross-client apply/revert. The historical workspace DDL in `ledger/fixtures/workspace_v1.sql` identifies original v1 databases during native upgrades. |
-| Local work ledger, migration and command contracts | Run `python3 -m unittest discover -s ledger`. |
-| Ledger authority transfer and packet replay | [Native implementation](native/transfer.zig). Run `make native-test ledger-test`. |
-| Commit capture and hook setup (the optional fast path) | [ledger/capture.py](ledger/capture.py), [ledger/hooks/](ledger/hooks/) |
-| Tracked repositories, the scan of local Git, facts and drift | Python: [ledger/observe.py](ledger/observe.py); native: [native/observe.zig](native/observe.zig) and `native/handlers/observe/`; the scenarios both CLIs share: [ledger/observe_cases.py](ledger/observe_cases.py). Run `make ledger-test native-test`. |
-| Workspace export reader, import, restore and history queries | [Native snapshot loader](native/snapshot.zig), [ledger/snapshot.py](ledger/snapshot.py). Verify with `python3 -m unittest discover -s ledger`. |
+| Building, testing and the release files; the version (one constant in [cmd/planar/main.go](cmd/planar/main.go)) | [Development guide](docs/guides/development.md). Run `make test`. |
+| A command: its flags, arguments and help | [cmd/planar/tree.go](cmd/planar/tree.go), parsed by [etcli-go](https://github.com/locusipse/etcli-go); what each command does is in [internal/ledger](internal/ledger/ledger.go), how results print in [internal/view](internal/view/view.go). Run `make test`. |
+| Storage: the only code with SQL or the SQLite driver | [internal/store](internal/store/store.go); its statements are in `internal/store/sql/`. Run `make test sql-lint`. |
+| SQL schema changes | [Migration catalog](migrations/README.md), [shared SQL standard](https://github.com/locusipse/project-standards/blob/main/general/sql-migrations.md). Run `make sql-lint test sqlx-test`. |
+| Ledger authority transfer and packet replay | [internal/ledger/transfer.go](internal/ledger/transfer.go). Run `make test`. |
+| Commit capture and hook setup (the optional fast path) | [internal/ledger/hooks.go](internal/ledger/hooks.go), [setup.sh](internal/ledger/setup.sh), [receipts.go](internal/ledger/receipts.go). Run `make test`. |
+| Tracked repositories, the scan of local Git, facts and drift | [internal/ledger/observe.go](internal/ledger/observe.go); its scenarios are in [tests/cli/observe_cases.py](tests/cli/observe_cases.py). Run `make test`. |
+| Export, import, restore and history queries | [internal/ledger/snapshot.go](internal/ledger/snapshot.go), [queries.go](internal/ledger/queries.go). Run `make test`. |
+| Compatibility with ledgers that released executables wrote | [tests/cli/test_compat.py](tests/cli/test_compat.py) and the fixture in `tests/cli/released/`; set `PLANAR_ORACLE` to a released `planar` to compare the two ([development guide](docs/guides/development.md#tests)). |
 | The planar plugin: its skills over the CLI, how a skill finds the ledger, what differs between Claude Code and Codex, its tests | [plugins/planar/README.md](plugins/planar/README.md), [references/cli.md](plugins/planar/references/cli.md), [references/hosts.md](plugins/planar/references/hosts.md), `evals/ledger/`. Run `make plugin-test`. |
 | Skills, manifests and the marketplace catalog | `plugins/planar/`, [.claude-plugin/marketplace.json](.claude-plugin/marketplace.json); style in [project-standards/plugins](https://github.com/locusipse/project-standards/tree/main/plugins) |
-| Python in `ledger/` and `evals/` | [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python) |
+| Python in `tests/`, `evals/` and `internal/ledger/generate_casefold.py` | [project-standards/python](https://github.com/locusipse/project-standards/tree/main/python) |
 | Git, commits, PRs | [project-standards/general/git.md](https://github.com/locusipse/project-standards/tree/main/general) and [Commits](#commits) below |
 | Ledger and plugin development commands; installing the plugin | [docs/guides/development.md](docs/guides/development.md) |
 | The original Planar, its archive, and the removed spec and conductor plugins | [docs/history.md](docs/history.md) |
@@ -44,25 +42,15 @@ Register every new top-level doc in this table or from a linked document.
 
 ## Repository layout
 
-- `ledger/` contains the standalone CLI, store, the repository scan and facts
-  (`observe.py`), Git hook, migration reader and tests.
-- `native/` is the Zig executable: `main.zig` (the command tree and running
-  it), `handlers/<domain>/` (one file per verb), `context.zig`,
-  `session.zig`, `output.zig`, and the domain code, among it the scan and
-  facts (`observe.zig`, `handlers/observe/`). `build.zig` and
-  `build.zig.zon` build it.
-- `extern/etcli-zig` is a git submodule: etcli, the argument parser. Run
-  `git submodule update --init` once after cloning, before `make native`.
-  `extern/` holds only locusipse repositories, pinned by the submodule; never
-  edit them here. SQLite stays vendored in `native/vendor/`.
-- `cmd/planar/` and `internal/` are the Go program, with dependencies in
-  `vendor/`. It runs every command of the Zig executable; `cmd/planar/` is its
-  command line.
-  `internal/store/sql/` holds its statements; `migrations/embed.go` embeds the
-  migrations for it. `internal/ledger/` is what each command does,
-  `internal/view/` how results are printed and `internal/jsontext/` the JSON
-  reader and writer. `internal/ledger/` holds copies of `native/casefold.tsv`
-  and `native/setup.sh`; a test compares them.
+- `cmd/planar/` is the command line. `internal/ledger/` is what each command
+  does, `internal/store/` the storage boundary (`internal/store/sql/` holds its
+  statements), `internal/view/` how results are printed and `internal/jsontext/`
+  the JSON reader and writer. Dependencies are in `vendor/`.
+- `internal/ledger/casefold.tsv` is the case-folding table the program embeds;
+  `internal/ledger/generate_casefold.py` writes it.
+- `migrations/` holds the schema changes; `migrations/embed.go` embeds them.
+- `tests/cli/` holds black-box tests of the command line (Python, standard
+  library only) and `tests/sqlx.sh` the SQLx check.
 - `specs/` holds Forma specs for changes to this repository.
 
 - `plugins/planar/` is the planar plugin root: skills over the public CLI.

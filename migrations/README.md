@@ -9,11 +9,11 @@ repositories the ledger scans and the branch heads their last scan saw; the
 fifth, `0005_facts`, holds the facts that sources state and the drift between
 them. Neither is part of the workspace export, which stays at format version 1.
 They retain existing data when applied to a marked v2 ledger. The legacy
-directory contains the one-time conversion shared by both CLIs for the earlier workspace
+directory contains the one-time conversion of the earlier workspace
 event format. The binary recognizes the original workspace DDL before applying
 the conversion and numbered migrations in a single transaction. The
 original workspace launcher is the source of the v1 schema fixture
-(`ledger/fixtures/workspace_v1.sql`).
+([workspace_v1.sql](../internal/store/sql/workspace_v1.sql)).
 
 A normal ledger open validates the applied prefix in `_sqlx_migrations`
 and applies pending up scripts in a write transaction. The checksum is
@@ -27,6 +27,6 @@ baseline down scripts drop tables and their data.** Use a disposable database
 to exercise them. A subsequent ordinary ledger command applies pending up
 scripts again.
 
-Run `make sql-lint native-test ledger-test sqlx-test` from the repository
-root. The SQLx test requires the SQLite-enabled `sqlx` CLI. The binary
+Run `make sql-lint test sqlx-test` from the repository root. The SQLx test
+requires the SQLite-enabled `sqlx` CLI. The binary
 embeds both scripts of every pair and runs without a migrations directory.

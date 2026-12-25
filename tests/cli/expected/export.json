@@ -1,0 +1,51 @@
+{
+ "arrivals": [],
+ "claims": [
+  {
+   "expires": "TIME",
+   "generation": 1,
+   "holder": "worker",
+   "item": 1
+  }
+ ],
+ "departures": [],
+ "edges": [],
+ "events": [
+  {
+   "actor": "worker",
+   "branch": null,
+   "commit_hash": null,
+   "id": 1,
+   "repo": null,
+   "summary": "claim generation 1",
+   "time": "TIME",
+   "work_item_id": 1
+  },
+  {
+   "actor": "human",
+   "branch": null,
+   "commit_hash": null,
+   "id": 2,
+   "repo": null,
+   "summary": "an observation",
+   "time": "TIME",
+   "work_item_id": null
+  }
+ ],
+ "home": "UUID",
+ "links": [],
+ "parents": [],
+ "schema_version": 1,
+ "work_items": [
+  {
+   "created": "TIME",
+   "id": 1,
+   "next_step": "review",
+   "prs": "[]",
+   "repos": "[\"a\"]",
+   "status": "active",
+   "title": "work",
+   "updated": "TIME"
+  }
+ ]
+}
