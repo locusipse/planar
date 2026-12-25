@@ -22,6 +22,7 @@ type OrientOptions struct {
 func (e *Env) Orient(at Location, options OrientOptions) (jsontext.Value, error) {
 	var text, drift string
 	var scanned []scanResult
+	at.reads = true
 	err := e.with(at, true, func(p Paths, db *store.Ledger) (err error) {
 		if !options.NoScan {
 			if scanned, err = e.scan(db, nil); err != nil {

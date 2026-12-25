@@ -9,9 +9,13 @@ import (
 	"syscall"
 )
 
-// Location is how a command line names its ledger: exactly one is set.
+// Location is how a command line names its ledger: at most one is set. With
+// none, the ledger is the database in Planar's home.
 type Location struct {
 	Directory, Database, Ledger *string
+	// reads marks a command that changes nothing in a ledger that does not
+	// exist, so it creates none in the home.
+	reads bool
 }
 
 // Paths is where one ledger lives.
@@ -22,6 +26,8 @@ type Paths struct {
 	Pending string // pending commit receipts
 	// Standard reports whether the file is named ledger.db.
 	Standard bool
+	// Absent marks a read of a home that holds no ledger yet.
+	Absent bool
 }
 
 // abs is path as the operating system would read it from Cwd. It is not
@@ -106,10 +112,15 @@ func (e *Env) canonical(path string) (string, error) {
 // Paths resolves the ledger a location names against the current directory.
 func (e *Env) Paths(at Location) (Paths, error) {
 	directory, database := at.Directory, at.Database
-	if directory == nil && database == nil {
-		if at.Ledger == nil {
-			return Paths{}, ErrUsage
+	home := directory == nil && database == nil && at.Ledger == nil
+	if home {
+		found, err := e.home()
+		if err != nil {
+			return Paths{}, err
 		}
+		directory = &found
+	}
+	if directory == nil && database == nil {
 		if *at.Ledger == "" {
 			return Paths{}, ErrLedgerNotFound
 		}
@@ -146,7 +157,38 @@ func (e *Env) Paths(at Location) (Paths, error) {
 		p.Dir = file + ".receipts"
 	}
 	p.Pending = filepath.Join(p.Dir, "pending")
+	p.Absent = home && at.reads && missing(p.File) && missing(p.Pending)
 	return p, nil
+}
+
+// missing reports that nothing is at path.
+func missing(path string) bool {
+	_, err := os.Stat(path)
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// HomeVariable names Planar's home directory.
+const HomeVariable = "PLANAR_HOME"
+
+// home is Planar's home: PLANAR_HOME, and when that is unset or empty
+// ~/.planar. A relative path, which would name another home from each
+// directory, is refused.
+func (e *Env) home() (string, error) {
+	if e.Lookup == nil {
+		return "", ErrUsage
+	}
+	home, _ := e.Lookup(HomeVariable)
+	if home == "" {
+		user, _ := e.Lookup("HOME")
+		if !filepath.IsAbs(user) {
+			return "", ErrInvalidPlanarHome
+		}
+		home = filepath.Join(user, ".planar")
+	}
+	if !filepath.IsAbs(home) {
+		return "", ErrInvalidPlanarHome
+	}
+	return home, nil
 }
 
 func (p Paths) isDatabaseFile(path string) bool {

@@ -64,6 +64,22 @@ func TestExamplesParse(t *testing.T) {
 		"transfer 3 --to 7f3c --out packet.json",
 		"capture-head",
 		"setup-hooks --repo ../planar --dry-run",
+		"which ../planar",
+		"project tell P1 --folder forma/p1 --name One --repo app=../app --repo lib",
+		"project add P1 --folder forma/p1",
+		"project update P1 --name One",
+		"project show P1",
+		"project list",
+		"project forget P1",
+		"project tell-links P1 --requires P2=3,broken --requires P3=unknown",
+		"project repo set P1 app ../app",
+		"project repo forget P1 app",
+		"workspace add games",
+		"workspace rename games engines",
+		"workspace put games P1",
+		"workspace take P1",
+		"workspace remove games",
+		"workspace list",
 	} {
 		args := append([]string{"planar", "--directory", ".ledger"}, strings.Fields(line)...)
 		result, err := etcli.Parse(tree(), args)
@@ -81,7 +97,9 @@ func TestExitCodesAndText(t *testing.T) {
 		stdout, stderr string
 	}{
 		{[]string{"--version"}, 0, "planar 0.2.0\n", ""},
-		{[]string{"list"}, 2, "", "error: flag group violation: ledger (required_exactly_one) [--ledger, --directory, --database] [in: planar list]\n"},
+		{[]string{"list", "--directory", dir, "--database", dir}, 2, "", "error: flag group violation: ledger (mutually_exclusive) [--directory, --database] [in: planar list]\n"},
+		// With no ledger named and no environment, there is no home to use.
+		{[]string{"list"}, 1, "", "error: planar: InvalidPlanarHome\n"},
 		{[]string{"claim", "9", "--holder", "h", "--directory", dir}, 1, "", "error: planar: UnknownWorkItem\n"},
 		{[]string{"list", "--json", "--directory", dir}, 0, "{\"work_items\":[]}\n", ""},
 	} {
@@ -151,6 +169,10 @@ func TestCommandLineAsReleased(t *testing.T) {
 	walk = func(cmd etcli.Cmd, path []string) {
 		paths = append(paths, path)
 		for _, child := range cmd.Cmds {
+			// The released program has no registry.
+			if len(path) == 0 && (child.Name == "which" || child.Name == "project" || child.Name == "workspace") {
+				continue
+			}
 			walk(child, append(path[:len(path):len(path)], child.Name))
 		}
 	}
@@ -178,7 +200,15 @@ func TestCommandLineAsReleased(t *testing.T) {
 				}
 				want = exit.ExitCode()
 			}
+			// The root's help lists the registry and says what the home is.
+			if len(path) == 0 && tail[0] == "--help" {
+				continue
+			}
 			code, out, errs := one(nil, args...)
+			// The released program required one of the ledger flags, where
+			// this one only refuses two.
+			out = strings.ReplaceAll(out, "mutually exclusive: --ledger", "exactly one required: --ledger")
+			errs = strings.ReplaceAll(errs, "ledger (mutually_exclusive)", "ledger (required_exactly_one)")
 			if code != want || out != stdout.String() || errs != stderr.String() {
 				t.Errorf("%v\nreleased: %d %q %q\nours:     %d %q %q", args, want, stdout.String(), stderr.String(), code, out, errs)
 			}

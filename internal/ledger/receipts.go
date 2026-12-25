@@ -155,6 +155,9 @@ func drain(db *store.Ledger, pending string, writing bool) error {
 // open opens the ledger and drains its receipts. The caller commits and
 // closes.
 func (e *Env) open(p Paths, writing bool) (*store.Ledger, error) {
+	if p.Absent {
+		return store.OpenEmpty()
+	}
 	db, err := store.Open(p.File, false)
 	if err != nil {
 		return nil, err

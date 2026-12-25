@@ -72,7 +72,7 @@ func TestFreshLedger(t *testing.T) {
 		"PRAGMA journal_mode":                   "delete",
 		"PRAGMA synchronous":                    "2",
 		"PRAGMA auto_vacuum":                    "0",
-		"SELECT count(*) FROM _sqlx_migrations": "5",
+		"SELECT count(*) FROM _sqlx_migrations": "6",
 	} {
 		if got := value(t, l, query); got != want {
 			t.Errorf("%s = %q, want %q", query, got, want)
@@ -138,7 +138,7 @@ func TestRefusals(t *testing.T) {
 	}{
 		"newer version":       {"PRAGMA user_version=3", ErrUnsupportedLedger},
 		"another application": {"PRAGMA application_id=7", ErrUnsupportedLedger},
-		"newer migration": {"INSERT INTO _sqlx_migrations(version,description,success,checksum,execution_time) VALUES(6,'x',1,x'00',0)",
+		"newer migration": {"INSERT INTO _sqlx_migrations(version,description,success,checksum,execution_time) VALUES(7,'x',1,x'00',0)",
 			ErrUnknownMigration},
 		"changed migration": {"UPDATE _sqlx_migrations SET checksum=x'00' WHERE version=3", ErrMigrationHistoryMismatch},
 		"failed migration":  {"UPDATE _sqlx_migrations SET success=0 WHERE version=5", ErrMigrationHistoryMismatch},
@@ -159,7 +159,7 @@ func TestRefusals(t *testing.T) {
 
 func TestDown(t *testing.T) {
 	file := create(t)
-	for want := 4; want >= 0; want-- {
+	for want := 5; want >= 0; want-- {
 		l, err := Open(file, true)
 		must(t, err)
 		if got := value(t, l, "SELECT count(*) FROM _sqlx_migrations"); got != string(rune('0'+want)) {
@@ -170,7 +170,7 @@ func TestDown(t *testing.T) {
 	}
 	refused(t, file, true, ErrNoAppliedMigration)
 	l := open(t, file)
-	if got := value(t, l, "SELECT count(*) FROM _sqlx_migrations"); got != "5" {
+	if got := value(t, l, "SELECT count(*) FROM _sqlx_migrations"); got != "6" {
 		t.Errorf("applied after up = %s", got)
 	}
 }

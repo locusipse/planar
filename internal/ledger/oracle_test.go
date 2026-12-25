@@ -151,6 +151,31 @@ func (p *pair) sameWith(vars map[*side]string, line ...string) (released, ours s
 	return released, ours
 }
 
+// across runs a command line with the other program on the database file that
+// s wrote. A released program refuses a file with the migrations this one has
+// added since, so the newest is reverted before it reads one of ours, and
+// after ours has read one of its.
+func (p *pair) across(s *side, database string, line ...string) string {
+	p.t.Helper()
+	other := p.released
+	if s == p.released {
+		other = p.ours
+	}
+	revert := func() {
+		must(p.t, (&Env{Cwd: p.work}).Migrate(Location{Database: &database}, true))
+	}
+	if s == p.ours {
+		if got := other.run(p.work, []string{"list", "--database", database}); got != "error: planar: UnknownMigration\n" {
+			p.t.Errorf("the released program on a newer ledger: %q", got)
+		}
+		revert()
+		return other.run(p.work, append(line, "--database", database))
+	}
+	got := other.run(p.work, append(line, "--database", database))
+	revert()
+	return got
+}
+
 // both is same, as text and then as JSON.
 func (p *pair) both(line ...string) {
 	p.t.Helper()
@@ -565,11 +590,7 @@ func TestTransferAsReleased(t *testing.T) {
 
 	// Each program recognises the digest the other stored.
 	for _, s := range []*side{p.released, p.ours} {
-		other := p.released
-		if s == p.released {
-			other = p.ours
-		}
-		got := other.run(p.work, []string{"accept", s.dir + "/packet", "--json", "--database", s.dir + "/other.db"})
+		got := p.across(s, s.dir+"/other.db", "accept", s.dir+"/packet", "--json")
 		if got != "1\n" {
 			t.Errorf("accepted again by the other program: %q", got)
 		}
@@ -631,12 +652,10 @@ func TestImportAsReleased(t *testing.T) {
 	p.same("import", "{}/homeless.json", "--database", "{}/c.db", "--json")
 	p.same("restore", "{}/homeless.json", "--previous-home-offline", "--database", "{}/c.db")
 	// Each program recognises the digest the other stored.
-	for s, other := range map[*side]*side{p.released: p.ours, p.ours: p.released} {
-		for _, line := range [][]string{
-			{"restore", s.dir + "/home.json", "--previous-home-offline", "--database", s.dir + "/a.db"},
-			{"restore", s.dir + "/homeless.json", "--previous-home-offline", "--database", s.dir + "/c.db"},
-		} {
-			if got := other.run(p.work, line); got != "" {
+	for _, s := range []*side{p.released, p.ours} {
+		for _, again := range [][2]string{{"home.json", "a.db"}, {"homeless.json", "c.db"}} {
+			line := []string{"restore", s.dir + "/" + again[0], "--previous-home-offline"}
+			if got := p.across(s, s.dir+"/"+again[1], line...); got != "" {
 				t.Errorf("%v by the other program: %q", line, got)
 			}
 		}

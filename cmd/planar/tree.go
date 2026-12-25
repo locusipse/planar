@@ -19,6 +19,9 @@ import (
 type cli struct {
 	env *ledger.Env
 	out io.Writer
+	// ledgerFlag reports that the command line itself has --ledger, which
+	// PLANAR_LEDGER does not set.
+	ledgerFlag bool
 }
 
 // The argument structs. Each names the root's flags itself, since a handler's
@@ -221,12 +224,12 @@ type hooksArgs struct {
 	Repo                        string
 }
 
-// leaf is a command that runs fn. Every leaf names its ledger with exactly one
-// of the three flags; a group on the root is not checked for its leaves, so
-// each gets it here.
+// leaf is a command that runs fn on a ledger. It names its ledger with at most
+// one of the three flags, and with none uses the one in Planar's home; a group
+// on the root is not checked for its leaves, so each gets it here.
 func leaf[T any](fn func(*T) error, cmd etcli.Cmd) etcli.Cmd {
 	cmd.FlagGroups = append(cmd.FlagGroups, etcli.FlagGroup{
-		Name: "ledger", Mode: etcli.RequiredExactlyOne, Flags: []string{"--ledger", "--directory", "--database"},
+		Name: "ledger", Mode: etcli.MutuallyExclusive, Flags: []string{"--ledger", "--directory", "--database"},
 	})
 	cmd.Run = etcli.Handle(func(_ context.Context, args *T) error { return fn(args) })
 	return cmd
@@ -265,13 +268,16 @@ func (c *cli) root() etcli.Cmd {
 	return etcli.Cmd{
 		Name: "planar",
 		Desc: "A work ledger: what is in flight, who holds it, and what happened",
+		LongDesc: "A work ledger: what is in flight, who holds it, and what happened.\n" +
+			"With no ledger named, the ledger is ledger.db in Planar's home: PLANAR_HOME, or ~/.planar.\n" +
+			"The home also holds this machine's registry of projects (which, project, workspace).",
 		Flags: []etcli.Flag{
 			{Long: "--ledger", Kind: etcli.Path, ValueName: "PATH", Env: "PLANAR_LEDGER", Desc: "The ledger's directory or database file, whichever PATH is"},
 			{Long: "--directory", Kind: etcli.Path, ValueName: "DIR", Desc: "The ledger's directory, holding ledger.db"},
 			{Long: "--database", Kind: etcli.Path, ValueName: "FILE", Desc: "The ledger's database file"},
 			boolFlag("--json", "Print results as JSON"),
 		},
-		Cmds: []etcli.Cmd{
+		Cmds: append(c.registry(), []etcli.Cmd{
 			leaf(c.orient, etcli.Cmd{
 				Name: "orient", Desc: "Show local work, problems and recent history",
 				Flags: []etcli.Flag{
@@ -490,7 +496,7 @@ func (c *cli) root() etcli.Cmd {
 				},
 			}),
 			leaf(c.captureHead, etcli.Cmd{Name: "capture-head", Desc: "Publish a commit receipt from Git"}),
-		},
+		}...),
 	}
 }
 

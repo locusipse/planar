@@ -77,6 +77,7 @@ func filter(document *jsontext.Value, search string) error {
 // query reads one document of the ledger at, after its receipts.
 func (e *Env) query(at Location, read func(*store.Ledger) (string, error)) (jsontext.Value, error) {
 	var text string
+	at.reads = true
 	err := e.with(at, false, func(_ Paths, db *store.Ledger) (err error) {
 		text, err = read(db)
 		return err
