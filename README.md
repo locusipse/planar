@@ -143,10 +143,11 @@ Another program or a person tells it; it opens no project's files.
 planar project tell game --folder ~/projects/game --repo app=~/src/game
 planar which                       # from anywhere inside ~/src/game
 planar project show game           # with the work in flight on it
+planar map                         # all of it on one terminal screen
 ```
 
 [The home and the registry of projects](docs/guides/registry.md) has the
-commands and the JSON contract.
+commands, the [map](docs/guides/registry.md#the-map) and the JSON contract.
 
 ## Repository layout
 
@@ -156,7 +157,7 @@ commands and the JSON contract.
 | `internal/` | The ledger, the storage boundary and the output formats |
 | `migrations/` | The ledger's SQL migrations ([catalog](migrations/README.md)) |
 | `tests/` | Black-box tests of the command line, and the SQLx check |
-| `vendor/` | The Go dependencies |
+| `vendor/` | The Go dependencies, each with its licence |
 | `plugins/planar/` | The [planar plugin](plugins/planar/README.md): orient, claim commits, track work items, hand work to another home, search history, all through the CLI |
 | `evals/ledger/` | The planar plugin's model-free tests |
 

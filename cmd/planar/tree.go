@@ -19,6 +19,8 @@ import (
 type cli struct {
 	env *ledger.Env
 	out io.Writer
+	// stdout is where out writes, for the screen of map.
+	stdout io.Writer
 	// ledgerFlag reports that the command line itself has --ledger, which
 	// PLANAR_LEDGER does not set.
 	ledgerFlag bool

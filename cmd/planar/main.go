@@ -24,12 +24,16 @@ import (
 const version = "0.2.0"
 
 func main() {
-	syscall.Umask(0o077)
+	startUmask = syscall.Umask(0o077)
 	// A closed pipe is a failed write, reported like any other. Catching the
 	// signal, unlike ignoring it, leaves child processes their default.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	os.Exit(run(os.Args, os.LookupEnv, os.Stdout, os.Stderr))
 }
+
+// startUmask is the umask planar was started with, for a program it hands the
+// terminal to; -1 when planar has not changed it.
+var startUmask = -1
 
 // run runs one command line and returns the exit code: 0 on success, help and
 // version; 2 for an invalid command line; 1 when the command fails.
@@ -47,7 +51,7 @@ func run(argv []string, lookup func(string) (string, bool), stdout, stderr io.Wr
 	}
 	out := bufio.NewWriter(stdout)
 	c := &cli{
-		env: &ledger.Env{Cwd: cwd, Stderr: stderr, Lookup: lookup}, out: out,
+		env: &ledger.Env{Cwd: cwd, Stderr: stderr, Lookup: lookup}, out: out, stdout: stdout,
 		ledgerFlag: slices.ContainsFunc(argv, isLedgerFlag),
 	}
 	root := c.root()

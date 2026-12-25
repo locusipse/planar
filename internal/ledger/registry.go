@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -176,7 +177,14 @@ func (e *Env) withRegistry(creates bool, action func(*store.Ledger, *registry) e
 	if err != nil {
 		return err
 	}
+	return onRegistry(p, true, action)
+}
+
+// onRegistry runs action on the registry of the ledger at p. Without keep the
+// transaction is rolled back, so that nothing is written, a migration included.
+func onRegistry(p Paths, keep bool, action func(*store.Ledger, *registry) error) error {
 	var db *store.Ledger
+	var err error
 	if p.Absent {
 		db, err = store.OpenEmpty()
 	} else {
@@ -190,11 +198,15 @@ func (e *Env) withRegistry(creates bool, action func(*store.Ledger, *registry) e
 	if err != nil {
 		return err
 	}
-	if p.Absent {
+	// An ID made for this reading alone is no registry's.
+	if p.Absent || !keep && db.AddedRegistry() {
 		reg.ID = ""
 	}
 	if err := action(db, reg); err != nil {
 		return err
+	}
+	if !keep {
+		return nil
 	}
 	return db.Commit()
 }
@@ -241,8 +253,16 @@ func (e *Env) Project(id string) (project Project, items []InFlight, err error) 
 			return ErrUnknownProject
 		}
 		project = reg.project(found)
-		items, err = e.inFlight(db, found)
-		return err
+		all, clones, err := inPlay(db)
+		if err != nil {
+			return err
+		}
+		for i, owners := range e.owners(reg, all, clones) {
+			if slices.Contains(owners, id) {
+				items = append(items, all[i])
+			}
+		}
+		return nil
 	})
 	return project, items, err
 }
@@ -257,12 +277,12 @@ func cloneRoot(common string) string {
 	return common
 }
 
-// inFlight is the items not done or transferred that name a repository of p:
-// by its path, another spelling of it, or another checkout of its clone.
-func (e *Env) inFlight(db *store.Ledger, p *entry) ([]InFlight, error) {
+// inPlay is the items of the ledger that are not done or transferred, and the
+// clone of each path a commit was recorded under.
+func inPlay(db *store.Ledger) ([]InFlight, map[string]string, error) {
 	text, err := db.List(false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var list struct {
 		Items []struct {
@@ -274,57 +294,130 @@ func (e *Env) inFlight(db *store.Ledger, p *entry) ([]InFlight, error) {
 		} `json:"work_items"`
 	}
 	if err := json.Unmarshal([]byte(text), &list); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	text, err = db.Clones()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	clones := map[string]string{}
 	if err := json.Unmarshal([]byte(text), &clones); err != nil {
-		return nil, err
-	}
-	known := map[string]bool{}
-	names := func(path string) bool {
-		if answer, ok := known[path]; ok {
-			return answer
-		}
-		direct := slices.ContainsFunc(p.Repositories, func(r store.Repository) bool {
-			return r.Path == path || sameFile(r.Path, path)
-		})
-		clone, recorded := clones[path]
-		if !direct && !recorded && isDirectory(path) {
-			if common, err := e.gitAt(path, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil {
-				clone = cloneRoot(common)
-			}
-		}
-		answer := direct || clone != "" && slices.ContainsFunc(p.Repositories, func(r store.Repository) bool {
-			return r.Clone != "" && (cloneRoot(r.Clone) == clone || sameFile(cloneRoot(r.Clone), clone))
-		})
-		known[path] = answer
-		return answer
+		return nil, nil, err
 	}
 	items := []InFlight{}
 	for _, item := range list.Items {
 		var repos []string
-		matched := false
 		for _, raw := range item.Repos {
 			var path string
 			// A path that is not UTF-8 is written as an array of its bytes.
-			if json.Unmarshal(raw, &path) != nil {
-				continue
+			if json.Unmarshal(raw, &path) == nil {
+				repos = append(repos, path)
 			}
-			repos = append(repos, path)
-			matched = matched || filepath.IsAbs(path) && names(path)
-		}
-		if !matched {
-			continue
 		}
 		title, _ := item.Title.(string)
 		next, _ := item.Next.(string)
 		items = append(items, InFlight{item.ID, item.Status, title, next, repos})
 	}
-	return items, nil
+	return items, clones, nil
+}
+
+// owners is, for each item, the IDs of the projects that have a repository the
+// item names: by its path, another spelling of it, or another checkout of its
+// clone. Each path is looked at once, however many items and projects.
+func (e *Env) owners(reg *registry, items []InFlight, clones map[string]string) [][]string {
+	// The projects of each repository, by path and file, and of each clone, and
+	// the clones recorded for each path and file.
+	paths, files := map[string][]string{}, map[string][]string{}
+	pathClones, fileClones := map[string][]string{}, map[string][]string{}
+	roots, rootFiles := map[string][]string{}, map[string][]string{}
+	add := func(index map[string][]string, key, id string) {
+		if key != "" {
+			index[key] = append(index[key], id)
+		}
+	}
+	for _, p := range reg.Projects {
+		for _, r := range p.Repositories {
+			add(paths, r.Path, p.ID)
+			add(files, identity(r.Path), p.ID)
+			if r.Clone != "" {
+				add(pathClones, r.Path, r.Clone)
+				add(fileClones, identity(r.Path), r.Clone)
+				add(roots, cloneRoot(r.Clone), p.ID)
+				add(rootFiles, identity(cloneRoot(r.Clone)), p.ID)
+			}
+		}
+	}
+	// The projects of each path an item names, looked up once; unknown are the
+	// paths only Git can tell of.
+	known := map[string][]string{}
+	var unknown []string
+	for _, item := range items {
+		for _, path := range item.Repositories {
+			if _, seen := known[path]; seen || !filepath.IsAbs(path) {
+				continue
+			}
+			file := identity(path)
+			answer := slices.Concat(paths[path], files[file])
+			// A registered path may be a checkout of a clone that another
+			// project holds, so Git is asked unless the clone is at hand.
+			clone, recorded := clones[path]
+			if !recorded {
+				clone, recorded = cloneAt(path, slices.Concat(pathClones[path], fileClones[file]))
+			}
+			if recorded {
+				answer = slices.Concat(answer, roots[clone], rootFiles[identity(clone)])
+			} else if len(roots) > 0 && isDirectory(path) {
+				unknown = append(unknown, path)
+			}
+			known[path] = answer
+		}
+	}
+	for i, clone := range e.clonesOf(unknown) {
+		if clone != "" {
+			known[unknown[i]] = slices.Concat(known[unknown[i]], roots[clone], rootFiles[identity(clone)])
+		}
+	}
+	owners := make([][]string, len(items))
+	for i, item := range items {
+		for _, path := range item.Repositories {
+			owners[i] = append(owners[i], known[path]...)
+		}
+		slices.Sort(owners[i])
+		owners[i] = slices.Compact(owners[i])
+	}
+	return owners
+}
+
+// cloneAt is the recorded clone that is still the Git directory of the work
+// tree at path, without asking Git.
+func cloneAt(path string, recorded []string) (root string, ok bool) {
+	for _, common := range recorded {
+		if isDirectory(common) && sameFile(common, filepath.Join(path, ".git")) {
+			return cloneRoot(common), true
+		}
+	}
+	return "", false
+}
+
+// gitsAtOnce is how many Git processes clonesOf runs together.
+const gitsAtOnce = 16
+
+// clonesOf is the clone that holds each directory, "" for one in none.
+func (e *Env) clonesOf(dirs []string) []string {
+	clones := make([]string, len(dirs))
+	var wait sync.WaitGroup
+	free := make(chan struct{}, gitsAtOnce)
+	for i, dir := range dirs {
+		free <- struct{}{}
+		wait.Go(func() {
+			defer func() { <-free }()
+			if common, err := e.gitAt(dir, "rev-parse", "--path-format=absolute", "--git-common-dir"); err == nil {
+				clones[i] = cloneRoot(common)
+			}
+		})
+	}
+	wait.Wait()
+	return clones
 }
 
 func isDirectory(path string) bool {

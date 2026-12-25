@@ -65,6 +65,7 @@ func TestExamplesParse(t *testing.T) {
 		"capture-head",
 		"setup-hooks --repo ../planar --dry-run",
 		"which ../planar",
+		"map",
 		"project tell P1 --folder forma/p1 --name One --repo app=../app --repo lib",
 		"project add P1 --folder forma/p1",
 		"project update P1 --name One",
@@ -170,7 +171,7 @@ func TestCommandLineAsReleased(t *testing.T) {
 		paths = append(paths, path)
 		for _, child := range cmd.Cmds {
 			// The released program has no registry.
-			if len(path) == 0 && (child.Name == "which" || child.Name == "project" || child.Name == "workspace") {
+			if len(path) == 0 && (child.Name == "map" || child.Name == "which" || child.Name == "project" || child.Name == "workspace") {
 				continue
 			}
 			walk(child, append(path[:len(path):len(path)], child.Name))

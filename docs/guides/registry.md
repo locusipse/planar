@@ -32,6 +32,7 @@ The registry is always the home's. A registry command given `--ledger`,
 
 | Command | What it does |
 |---|---|
+| `map` | [The map](#the-map): a terminal screen of projects, links and work in flight |
 | `which [DIR]` | The project a directory belongs to (default: the current one) |
 | `project tell ID --folder PATH [--name NAME] [--repo NAME[=PATH]]...` | Record everything known of a project |
 | `project add ID --folder PATH [--name NAME]` | Add a project that is not there yet |
@@ -121,6 +122,71 @@ clone. An item recorded under a path where a repository no longer is does not
 match, and neither does one recorded with a relative path: give `--repo` an
 absolute one.
 
+## The map
+
+`planar map` shows the registry and the home ledger's work in flight on one
+terminal screen, in three views:
+
+- **Projects**: the workspaces with their projects, then the projects in none
+  (with no workspace, the projects alone). A project is marked `gone` when its
+  folder or a repository is not there, else `broken` or `behind` when a link of
+  it is, else `ok`. A workspace, and the group of projects in none, carries the
+  worst of these that one of its projects has. Its detail is what `project show`
+  prints.
+- **Links**: which project requires which, broken ones first, then those
+  behind, then those behind by an unknown number. Behind is not broken. A
+  required project that is not registered is `unknown here`.
+- **In flight**: the items of the ledger that are active or blocked, each with
+  its projects and next step.
+
+The lists call a project by its name, by its ID when it has none, and by both
+when two would be called alike. The detail has the ID.
+
+Text that others gave is quoted and escaped when it has unprintable characters,
+and also when it could be read as Planar's own words: a run of spaces, or one at
+either end, a quotation mark first, `(missing)` at the end, ` - `, ` (`,
+` requires `, a label such as `Next: ` or a character that only shows as a blank.
+A mark that draws nothing hides none of these.
+In the names and IDs of projects and workspaces `, `, `: ` and parentheses are
+marks too, and a name or ID that is `unknown here`, `none` or `In no workspace`
+is quoted. So is any space in the name of a repository. A quotation
+keeps no run of spaces: `\x20` stands for every second one. In the screen's
+detail the facts below a project or item are indented, and the rest of a line
+too long for the window is not.
+
+`?` shows the keys, `/` filters what is loaded, `r` reads again and `q`
+leaves. A database that is busy, newer or damaged shows the error any command
+would report, on the screen after `r` and as that command's failure at start.
+
+The map only reads. It creates no home and no database, corrects no path,
+records no pending receipt and opens no project's files.
+
+A ledger that an older release wrote is not migrated: `map` applies the
+migrations in a transaction it rolls back. SQLite keeps a journal beside the
+database for that moment, so the home must be writable, as for `project list`.
+
+### Opening a project
+
+`o` opens the selected project in [Forma](https://github.com/locusipse/forma):
+it hands the terminal to `forma project open ID`, with the ID as one argument
+and no shell between, and shows the map again when that ends. In the Links view
+it opens the project that requires. In the In flight view it works on an item
+that names exactly one project.
+
+`forma` is the program of that name on `PATH`; no setting names another. When
+there is none, or it fails, as with a command or project it does not know, the
+screen says why and stays. Planar needs Forma for nothing else.
+
+### Without a terminal
+
+With standard input or output not a terminal, or `TERM=dumb`, `map` draws
+nothing and prints the same facts as plain lines. With `--json` it prints the
+document of `project list`, on a terminal too, except that on a ledger no
+command has brought up to date its `registry` is null.
+
+Exit codes and the refusal of `--ledger`, `--directory` and `--database` are
+those of the other registry commands.
+
 ## For programs
 
 Add `--json`. Every document of a registry command has `"version": 1`. Members
@@ -200,6 +266,6 @@ escaped.
 ## Older releases
 
 The registry is a migration of the ledger's schema, applied when a ledger is
-opened, whether the home's or a named one. A release without the registry then
+opened, whether the home's or a named one; `map` leaves the file as it was. A release without the registry then
 refuses the file as `UnknownMigration`. `planar migrate down`, run once by the
 newer program, takes the registry's tables out again, with what they hold.
