@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- `make dist` writes `dist/THIRD-PARTY-NOTICES.txt`, the licences of the
+  third-party code in `planar`.
 - Add `planar config list`, `set`, `unset` and `check`
   ([the guide](docs/guides/settings.md)). The `explorer` setting names the web
   page's program. `config set` and `config unset` change a setting that widens
