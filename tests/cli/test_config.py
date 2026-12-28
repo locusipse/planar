@@ -84,7 +84,11 @@ class ConfigTest(Case):
         self.assertIn("planar config unset explorer", result.stderr)
         self.assertEqual(self.unset_agreed("no"), 1)
         self.assertEqual(self.file.read_text(), text)
-        self.assertEqual(self.unset_agreed("yes"), 0)
+        screen = Terminal([BINARY, "config", "unset", "explorer"], self.root, self.env)
+        screen.wait_for("with any comment on it?")
+        screen.send("yes\r")
+        screen.wait_for("removed the line, with any comment on it: explorer = ")
+        self.assertEqual(screen.process.wait(timeout=60), 0)
         self.assertEqual(self.file.read_text(), WRITTEN + "# after\n")
         self.assertEqual(self.config("unset", "new").returncode, 1)
         self.write("not a line\n")
@@ -111,6 +115,8 @@ class ConfigTest(Case):
         self.assertEqual(self.explorer(**env).stdout, "installed ran\n")
         self.assertEqual(listed(), (str(installed), "env"))
         gone = {"PLANAR_INSTALLED_EXPLORER": str(self.root / "gone")}
+        # A missing installed default is a problem only when it is the one in use.
+        self.assertEqual(self.config("check", **gone).returncode, 0)
         self.file.unlink()
         self.assertIn("PLANAR_INSTALLED_EXPLORER names", self.explorer(**gone).stderr)
         result = self.config("check", **gone)

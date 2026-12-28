@@ -216,11 +216,11 @@ func (c *cli) configUnset(a *configUnsetArgs) error {
 		fmt.Fprintf(c.out, "%s is not set in %s; nothing was changed\n", change.Name, safe(filepath.Join(s.Home, settings.FileName)))
 		return nil
 	}
-	path, err := c.make(change, "unset "+change.Name, "Return it to its default?")
+	path, err := c.make(change, "unset "+change.Name, fmt.Sprintf("Remove the line %q, with any comment on it?", change.Line))
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(c.out, "unset %s in %s\n", change.Name, safe(path))
+	fmt.Fprintf(c.out, "unset %s in %s\nremoved the line, with any comment on it: %s\n", change.Name, safe(path), shown(change.Line))
 	c.overridden(change)
 	return nil
 }
