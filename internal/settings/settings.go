@@ -27,6 +27,9 @@ const Format = "config.v1"
 const (
 	Explorer    = "explorer"
 	explorerEnv = "PLANAR_EXPLORER"
+	// InstalledExplorer is set by what installed Planar: the program to use
+	// when neither PLANAR_EXPLORER nor the settings file names one.
+	InstalledExplorer = "PLANAR_INSTALLED_EXPLORER"
 )
 
 // Allowed says which values a setting takes.
@@ -37,13 +40,14 @@ type Allowed struct {
 type setting struct {
 	name, kind, standard string
 	env                  string // the variable that overrides the file
+	installed            string // the variable the file overrides
 	allowed              Allowed
 	widens               string // what it widens; "" when it widens nothing
 }
 
 // all are the settings. An empty default of a program means it is looked for.
 var all = []setting{
-	{name: Explorer, kind: "program", env: explorerEnv, allowed: Allowed{Note: "an absolute path of a program"},
+	{name: Explorer, kind: "program", env: explorerEnv, installed: InstalledExplorer, allowed: Allowed{Note: "an absolute path of a program"},
 		widens: "it is a program Planar runs, with your environment"},
 }
 
@@ -81,6 +85,12 @@ func (t Settings) fromEnv(s setting) (string, bool) {
 	return value, value != ""
 }
 
+// fromInstall is the installed default, "" when there is none.
+func (t Settings) fromInstall(s setting) string {
+	value, _ := t.Lookup(s.installed)
+	return value
+}
+
 // Value is the value of a setting in the file, checked; "" when the file does
 // not set it. The environment is the caller's to read first.
 func (t Settings) Value(name string) (string, error) {
@@ -104,14 +114,16 @@ func (t Settings) Value(name string) (string, error) {
 
 // An Entry is one setting as it is now.
 type Entry struct {
-	Name    string  `json:"name"`
-	Kind    string  `json:"kind"`
-	Default string  `json:"default"`
-	Value   string  `json:"value"`
-	Source  string  `json:"source"` // default, file or env
-	Env     string  `json:"env"`
-	Allowed Allowed `json:"allowed"`
-	Widens  bool    `json:"widens"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Default string `json:"default"`
+	Value   string `json:"value"`
+	Source  string `json:"source"` // default, installed, file or env
+	Env     string `json:"env"`
+	// InstalledEnv names the variable of an installed default.
+	InstalledEnv string  `json:"installed_env,omitempty"`
+	Allowed      Allowed `json:"allowed"`
+	Widens       bool    `json:"widens"`
 }
 
 // A Listing is every setting of the home.
@@ -130,7 +142,10 @@ func (t Settings) List() (Listing, error) {
 	}
 	for _, s := range all {
 		entry := Entry{Name: s.name, Kind: s.kind, Default: s.standard, Value: s.standard, Source: "default",
-			Env: s.env, Allowed: s.allowed, Widens: s.widens != ""}
+			Env: s.env, InstalledEnv: s.installed, Allowed: s.allowed, Widens: s.widens != ""}
+		if value := t.fromInstall(s); value != "" {
+			entry.Value, entry.Source = value, "installed"
+		}
 		if e, set := f.entries[s.name]; set {
 			entry.Value, entry.Source = e.value, "file"
 		}
@@ -167,6 +182,12 @@ func (t Settings) Check() (Report, error) {
 		return report, err
 	}
 	for _, s := range all {
+		if value := t.fromInstall(s); value != "" {
+			if _, err := exec.LookPath(value); err != nil {
+				report.Problems = append(report.Problems, Problem{s.name, "installed",
+					fmt.Sprintf("%s names %q, which is not a program that can be run", s.installed, value)})
+			}
+		}
 		if e, set := f.entries[s.name]; set {
 			if err := s.check(e.value); err != nil {
 				report.Problems = append(report.Problems, Problem{s.name, "file", err.Error()})
@@ -201,7 +222,8 @@ type Change struct {
 	// Overridden names the variable that is set and wins over the file.
 	Overridden string
 
-	path string
+	path  string
+	unset bool
 }
 
 // Prepare checks a value and writes nothing.
@@ -224,6 +246,30 @@ func (t Settings) Prepare(name, value string) (Change, error) {
 	return c, nil
 }
 
+// Unset checks that a setting can be taken out of the file and writes nothing.
+// set is false when the file does not set it.
+func (t Settings) Unset(name string) (change Change, set bool, err error) {
+	s, err := find(name)
+	if err != nil {
+		return Change{}, false, err
+	}
+	c := Change{Name: name, Widens: s.widens, path: t.path(), unset: true}
+	if _, overridden := t.fromEnv(s); overridden {
+		c.Overridden = s.env
+	}
+	f, err := load(c.path)
+	if err != nil {
+		return Change{}, false, err
+	}
+	if _, set = f.entries[name]; !set {
+		return c, false, nil
+	}
+	if _, _, err := c.next(); err != nil {
+		return Change{}, false, err
+	}
+	return c, true, nil
+}
+
 // next is the file the change writes, which for a link is where it leads, and
 // what it then holds.
 func (c Change) next() (string, []byte, error) {
@@ -234,6 +280,10 @@ func (c Change) next() (string, []byte, error) {
 	f, err := load(path)
 	if err != nil {
 		return "", nil, err
+	}
+	if c.unset {
+		data, err := f.unset(c.Name)
+		return path, data, err
 	}
 	data, err := f.set(c.Name, quote(c.Value))
 	return path, data, err

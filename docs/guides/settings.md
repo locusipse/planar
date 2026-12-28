@@ -11,6 +11,7 @@ pins it.
 |---|---|
 | `planar config list [--json]` | Every setting, its value and where that is set |
 | `planar config set <name> <value>` | Checks the value, then writes it |
+| `planar config unset <name>` | Returns a setting to its default by removing its line; the rest of the file stays. What the file does not set is said so, with exit 0 |
 | `planar config check [--json]` | Checks every value of the file and of the environment |
 
 | Exit code | Meaning |
@@ -30,15 +31,21 @@ another home.
 |---|---|---|---|---|---|
 | `explorer` | program | [looked for](registry.md#the-web-page) | an absolute path of a program | `PLANAR_EXPLORER` | yes |
 
+What installs Planar may name the page of that install in
+`PLANAR_INSTALLED_EXPLORER`. It stands below the file and above the search
+beside `planar` and on `PATH`, so an `explorer` setting of yours holds in an
+install. `PLANAR_EXPLORER`, which you set yourself, wins over both. `list`
+shows such a value with the source `installed`.
+
 `PLANAR_EXPLORER` may also name a program on `PATH`; the file takes an absolute
 path only.
 
 ## Widening
 
-`config set` changes a setting that widens what a run may do, here a program
+`config set` and `config unset` change a setting that widens what a run may do, here a program
 Planar runs, only when a person at a terminal types `yes`. Without a terminal,
-as for a script or an agent, `set` stops and prints the command for the person
-to run. Only `set` is gated: an environment variable and an edit of the file
+as for a script or an agent, they stop and print the command for the person to
+run. Unsetting what is not set needs nobody. Only these two are gated: an environment variable and an edit of the file
 are not.
 
 ## The file
@@ -58,7 +65,7 @@ the file and the line: nothing is then read from the file or written to it.
 `set` rewrites the one value and keeps the comments and the keys it does not
 know; of two at once, the second waits for the first. A `config.toml` that is a
 link is written where it leads, and a link that leads nowhere is refused. To
-return a setting to its default, remove its line.
+return a setting to its default, use `config unset` or remove its line.
 
 A value that is not allowed, or a line that is not read, stops
 `planar explorer`.
@@ -75,7 +82,9 @@ A value that is not allowed, or a line that is not read, stops
 
 A setting holds `name`, `kind` (`program`, `money`, `integer` or `choice`),
 `default`, `value` (both strings; `""` is no value), `source` (`default`,
-`file` or `env`), `env` (the overriding variable, `""` when there is none),
+`installed`, `file` or `env`), `env` (the overriding variable, `""` when there
+is none), `installed_env` (the variable of an installed default, only where
+there is one),
 `allowed` (`choices`, or `min` and `max`, or a `note` in words) and `widens`
 (a boolean).
 

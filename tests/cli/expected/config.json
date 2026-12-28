@@ -9,6 +9,7 @@
       "value": "page",
       "source": "env",
       "env": "PLANAR_EXPLORER",
+      "installed_env": "PLANAR_INSTALLED_EXPLORER",
       "allowed": {
         "note": "an absolute path of a program"
       },

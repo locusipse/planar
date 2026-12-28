@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -65,11 +66,17 @@ type configSetArgs struct {
 	Name, Value                 string
 }
 
-// config is the command and its three subcommands.
+type configUnsetArgs struct {
+	Ledger, Directory, Database *string
+	Json                        bool
+	Name                        string
+}
+
+// config is the command and its subcommands.
 func (c *cli) config() etcli.Cmd {
 	return etcli.Cmd{
-		Name: "config", Desc: "List, set and check what can be set for Planar on this machine",
-		LongDesc: "List, set and check what can be set for Planar on this machine: config.toml in\n" +
+		Name: "config", Desc: "List, set, unset and check what can be set for Planar on this machine",
+		LongDesc: "List, set, unset and check what can be set for Planar on this machine: config.toml in\n" +
 			"Planar's home, which an environment variable overrides. Exit codes: 0 done, 1 a value\n" +
 			"is refused or the file cannot be used, 2 bad usage, 4 the setting widens what a run may\n" +
 			"do and there is no person at a terminal.",
@@ -81,6 +88,10 @@ func (c *cli) config() etcli.Cmd {
 					{Name: "name", Desc: "The setting"},
 					{Name: "value", Desc: "Its value"},
 				},
+			}),
+			leaf(c.configUnset, etcli.Cmd{
+				Name: "unset", Desc: "Return a setting to its default by removing its line",
+				Positionals: []etcli.Positional{{Name: "name", Desc: "The setting"}},
 			}),
 			leaf(c.configCheck, etcli.Cmd{Name: "check", Desc: "Check every value of the file and the environment"}),
 		},
@@ -127,8 +138,11 @@ func (c *cli) configList(a *configArgs) error {
 		if e.Widens {
 			widens = "yes"
 		}
-		if source == "env" {
+		switch source {
+		case "env":
 			source += " " + e.Env
+		case "installed":
+			source += " " + e.InstalledEnv
 		}
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", e.Name, shown(e.Value), source, shown(e.Default), widens, e.Allowed.Note)
 	}
@@ -177,27 +191,66 @@ func (c *cli) configSet(a *configSetArgs) error {
 	if err != nil {
 		return unchanged(err)
 	}
+	path, err := c.make(change, "set "+change.Name+" "+shellWord(change.Value), fmt.Sprintf("Set it to %q?", change.Value))
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(c.out, "set %s = %s in %s\n", change.Name, shown(change.Value), safe(path))
+	c.overridden(change)
+	return nil
+}
+
+func (c *cli) configUnset(a *configUnsetArgs) error {
+	if a.Json {
+		return &exitError{2, "planar: config unset takes no --json"}
+	}
+	s, err := c.settings(a.Directory, a.Database, a.Ledger)
+	if err != nil {
+		return err
+	}
+	change, set, err := s.Unset(a.Name)
+	if err != nil {
+		return unchanged(err)
+	}
+	if !set {
+		fmt.Fprintf(c.out, "%s is not set in %s; nothing was changed\n", change.Name, safe(filepath.Join(s.Home, settings.FileName)))
+		return nil
+	}
+	path, err := c.make(change, "unset "+change.Name, "Return it to its default?")
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(c.out, "unset %s in %s\n", change.Name, safe(path))
+	c.overridden(change)
+	return nil
+}
+
+// make writes a change, after a person has agreed to one that widens what a
+// run may do. words is what that person types to make it.
+func (c *cli) make(change settings.Change, words, question string) (string, error) {
 	if change.Widens != "" {
 		in := person()
 		if in == nil {
-			return &exitError{exitPerson, fmt.Sprintf("planar: %s widens what a run may do (%s), so only a person at a terminal sets it; nothing was changed.\n"+
-				"Ask the person to run, in a terminal: planar config set %s %s", change.Name, change.Widens, change.Name, shellWord(change.Value))}
+			return "", &exitError{exitPerson, fmt.Sprintf("planar: %s widens what a run may do (%s), so only a person at a terminal sets it; nothing was changed.\n"+
+				"Ask the person to run, in a terminal: planar config %s", change.Name, change.Widens, words)}
 		}
-		fmt.Fprintf(c.env.Stderr, "%s widens what a run may do: %s.\nSet it to %q? Type yes: ", change.Name, change.Widens, change.Value)
+		fmt.Fprintf(c.env.Stderr, "%s widens what a run may do: %s.\n%s Type yes: ", change.Name, change.Widens, question)
 		answer, _ := bufio.NewReader(in).ReadString('\n')
 		if strings.TrimSpace(answer) != "yes" {
-			return &exitError{exitRefused, "planar: not set; nothing was changed"}
+			return "", &exitError{exitRefused, "planar: not agreed; nothing was changed"}
 		}
 	}
 	path, err := change.Write()
 	if err != nil {
-		return unchanged(err)
+		return "", unchanged(err)
 	}
-	fmt.Fprintf(c.out, "set %s = %s in %s\n", change.Name, shown(change.Value), safe(path))
+	return path, nil
+}
+
+func (c *cli) overridden(change settings.Change) {
 	if change.Overridden != "" {
 		fmt.Fprintf(c.env.Stderr, "planar: %s is set and wins over the file\n", change.Overridden)
 	}
-	return nil
 }
 
 // shown is a value as a table shows it.
