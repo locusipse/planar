@@ -6,6 +6,12 @@ What changed in each release of Planar, newest first.
 
 - `make dist` writes `dist/THIRD-PARTY-NOTICES.txt`, the licences of the
   third-party code in `planar`.
+- Add `planar config list`, `set`, `unset` and `check`
+  ([the guide](docs/guides/settings.md)). The `explorer` setting names the web
+  page's program. `config set` and `config unset` change a setting that widens
+  what a run may do only when a person at a terminal agrees. What installs
+  Planar names its page in `PLANAR_INSTALLED_EXPLORER`, which the setting
+  overrides.
 - Add a home directory, `PLANAR_HOME` or `~/.planar`. A ledger command that
   names no ledger uses the database there, where it used to be refused.
   Naming two ledgers is still refused; the message now says

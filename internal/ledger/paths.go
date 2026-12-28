@@ -170,6 +170,9 @@ func missing(path string) bool {
 // HomeVariable names Planar's home directory.
 const HomeVariable = "PLANAR_HOME"
 
+// Home is Planar's home, as the registry's commands find it.
+func (e *Env) Home() (string, error) { return e.home() }
+
 // home is Planar's home: PLANAR_HOME, and when that is unset or empty
 // ~/.planar. A relative path, which would name another home from each
 // directory, is refused.
