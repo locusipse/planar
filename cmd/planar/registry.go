@@ -375,7 +375,7 @@ func (c *cli) registry() []etcli.Cmd {
 			Name: "explorer", Desc: "Open the web page over the map of projects",
 			LongDesc: "Open the web page over the map of projects: runs the program planar-explorer until it ends,\n" +
 				"with Ctrl-C, and exits with its code. The program is the one PLANAR_EXPLORER names, else\n" +
-				"the explorer setting (planar config), else\n" +
+				"the explorer setting (planar config), else the one PLANAR_INSTALLED_EXPLORER names, else\n" +
 				"planar-explorer beside planar, else on PATH. The page asks this planar (PLANAR_EXPLORER_PLANAR).",
 			Flags: []etcli.Flag{
 				{Long: "--port", ValueName: "N", Desc: "Listen on this port of 127.0.0.1"},
