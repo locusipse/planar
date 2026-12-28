@@ -1,0 +1,18 @@
+{
+  "format": "config.v1",
+  "file": "ROOT/planar-home/config.toml",
+  "settings": [
+    {
+      "name": "explorer",
+      "kind": "program",
+      "default": "",
+      "value": "page",
+      "source": "env",
+      "env": "PLANAR_EXPLORER",
+      "allowed": {
+        "note": "an absolute path of a program"
+      },
+      "widens": true
+    }
+  ]
+}

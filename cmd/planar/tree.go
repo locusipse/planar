@@ -280,6 +280,7 @@ func (c *cli) root() etcli.Cmd {
 			boolFlag("--json", "Print results as JSON"),
 		},
 		Cmds: append(c.registry(), []etcli.Cmd{
+			c.config(),
 			leaf(c.orient, etcli.Cmd{
 				Name: "orient", Desc: "Show local work, problems and recent history",
 				Flags: []etcli.Flag{

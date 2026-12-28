@@ -198,9 +198,10 @@ the terminal are the program's.
 The program is the first of these:
 
 1. the one `PLANAR_EXPLORER` names;
-2. `planar-explorer` in the folder of the running `planar`; when `planar` was
+2. the one the [`explorer` setting](settings.md) names;
+3. `planar-explorer` in the folder of the running `planar`; when `planar` was
    started through a link, the folder of the real file, then the link's;
-3. `planar-explorer` on `PATH`.
+4. `planar-explorer` on `PATH`.
 
 An older program that is also named `planar-explorer` does not take these
 options and prints its own usage. When it is the one found, name the page's
