@@ -56,6 +56,7 @@ dist:
 	GOOS=linux GOARCH=arm64 $(GO_BUILD) -o dist/planar-aarch64-linux-musl ./cmd/planar
 	GOOS=linux GOARCH=amd64 $(GO_BUILD) -o dist/planar-x86_64-linux-musl ./cmd/planar
 	cd dist && shasum -a 256 $(DIST_FILES) > SHA256SUMS
+	sh scripts/notices.sh dist/THIRD-PARTY-NOTICES.txt
 
 install uninstall:
 	@case "$$HOST" in codex|claude) $(MAKE) "$@-$$HOST" ;; *) printf '%s\n' 'HOST must be codex or claude' >&2; exit 2 ;; esac

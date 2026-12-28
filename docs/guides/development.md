@@ -15,6 +15,11 @@ are in `vendor/`. No C compiler is needed.
 - `make build` builds `go-out/planar`.
 - `make dist` builds the release files into `dist/`, with their checksums in
   `dist/SHA256SUMS`. The Linux files are statically linked.
+  It also writes `dist/THIRD-PARTY-NOTICES.txt`, the licences of the third-party
+  code in the program, with `scripts/notices.sh`; it goes with the files
+  wherever they are distributed. A vendored module without a licence stops it.
+  Code or data that no vendored licence file covers is in
+  `licenses/third-party/`.
 
 | File | Host |
 |---|---|

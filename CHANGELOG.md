@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- `make dist` writes `dist/THIRD-PARTY-NOTICES.txt`, the licences of the
+  third-party code in `planar`.
 - Add a home directory, `PLANAR_HOME` or `~/.planar`. A ledger command that
   names no ledger uses the database there, where it used to be refused.
   Naming two ledgers is still refused; the message now says
