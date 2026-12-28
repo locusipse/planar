@@ -198,16 +198,18 @@ the terminal are the program's.
 The program is the first of these:
 
 1. the one `PLANAR_EXPLORER` names;
-2. `planar-explorer` in the folder of the running `planar`; when `planar` was
+2. the one the [`explorer` setting](settings.md) names;
+3. the one `PLANAR_INSTALLED_EXPLORER` names, set by what installed Planar;
+4. `planar-explorer` in the folder of the running `planar`; when `planar` was
    started through a link, the folder of the real file, then the link's;
-3. `planar-explorer` on `PATH`.
+5. `planar-explorer` on `PATH`.
 
 An older program that is also named `planar-explorer` does not take these
 options and prints its own usage. When it is the one found, name the page's
 program with `PLANAR_EXPLORER`, or remove the old one.
 
-A `PLANAR_EXPLORER` that names no program is a failure, and nothing else is
-tried. Without the program the command says so and fails with
+A `PLANAR_EXPLORER` or `PLANAR_INSTALLED_EXPLORER` that names no program,
+when it is the one found, is a failure, and nothing else is tried. Without the program the command says so and fails with
 `ExplorerUnavailable`. Planar needs it for nothing else.
 
 The page asks the `planar` that started it, named in `PLANAR_EXPLORER_PLANAR`

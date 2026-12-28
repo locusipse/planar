@@ -62,6 +62,13 @@ func run(argv []string, lookup func(string) (string, bool), stdout, stderr io.Wr
 		LookupEnv: lookup,
 		Color:     etcli.Never,
 		OnHandlerError: func(err error, w io.Writer) (int, bool) {
+			var ended *exitError
+			if errors.As(err, &ended) {
+				if ended.said != "" {
+					io.WriteString(w, "error: "+ended.said+"\n")
+				}
+				return ended.code, true
+			}
 			report(w, err)
 			return 1, true
 		},

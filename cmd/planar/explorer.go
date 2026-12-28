@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"github.com/locusipse/planar/internal/settings"
 )
 
 const (
@@ -31,8 +33,9 @@ type explorerError struct{ why string }
 
 func (e *explorerError) Error() string { return "ExplorerUnavailable" }
 
-// findExplorer is the program PLANAR_EXPLORER names, else the planar-explorer
-// beside this planar, else the one on PATH. Beside a planar started through a
+// findExplorer is the program PLANAR_EXPLORER names, else the one the explorer
+// setting of the home names, else the installed default, else the
+// planar-explorer beside this planar, else the one on PATH. Beside a planar started through a
 // link is beside the real file first, then beside the link: macOS gives the
 // link's path where Linux gives the file's.
 func (c *cli) findExplorer(self string) (string, error) {
@@ -40,6 +43,24 @@ func (c *cli) findExplorer(self string) (string, error) {
 		found, err := exec.LookPath(named)
 		if err != nil {
 			return "", &explorerError{explorerVariable + " names " + safe(named) + ", which is not a program that can be run"}
+		}
+		return found, nil
+	}
+	// With no home there is no settings file to read.
+	if home, err := c.env.Home(); err == nil {
+		set, err := settings.Settings{Home: home, Lookup: c.env.Lookup}.Value(settings.Explorer)
+		if err != nil {
+			return "", &explorerError{safe(err.Error())}
+		}
+		if set != "" {
+			return set, nil
+		}
+	}
+	// What installed planar may name the page. The file overrides it.
+	if named, _ := c.env.Lookup(settings.InstalledExplorer); named != "" {
+		found, err := exec.LookPath(named)
+		if err != nil {
+			return "", &explorerError{settings.InstalledExplorer + " names " + safe(named) + ", which is not a program that can be run"}
 		}
 		return found, nil
 	}
@@ -57,7 +78,7 @@ func (c *cli) findExplorer(self string) (string, error) {
 		return found, nil
 	}
 	return "", &explorerError{"the web page is not installed: there is no " + explorerProgram + " beside planar or on PATH. " +
-		"Install that program (it needs Node.js 22 or later) in one of these places, or set " + explorerVariable + " to it"}
+		"Install that program (it needs Node.js 22 or later) in one of these places, or set " + explorerVariable + " to it, or name it with planar config set explorer PATH"}
 }
 
 // explore replaces planar with the page's program, so that the terminal, the
