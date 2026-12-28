@@ -6,8 +6,8 @@ What changed in each release of Planar, newest first.
 
 - Add `planar config list`, `set` and `check`
   ([the guide](docs/guides/settings.md)). The `explorer` setting names the web
-  page's program. A setting that widens what a run may do is set only by a
-  person at a terminal.
+  page's program. `config set` changes a setting that widens what a run may do
+  only when a person at a terminal agrees.
 - Add a home directory, `PLANAR_HOME` or `~/.planar`. A ledger command that
   names no ledger uses the database there, where it used to be refused.
   Naming two ledgers is still refused; the message now says

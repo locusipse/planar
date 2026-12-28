@@ -35,10 +35,11 @@ path only.
 
 ## Widening
 
-A setting that widens what a run may do, here a program Planar runs, is set
-only by a person at a terminal, who types `yes`. Without a terminal, as for a
-script or an agent, `set` stops and prints the command for the person to run.
-An environment variable is not gated.
+`config set` changes a setting that widens what a run may do, here a program
+Planar runs, only when a person at a terminal types `yes`. Without a terminal,
+as for a script or an agent, `set` stops and prints the command for the person
+to run. Only `set` is gated: an environment variable and an edit of the file
+are not.
 
 ## The file
 
@@ -48,10 +49,19 @@ The settings are in `config.toml` of [Planar's home](registry.md#the-home):
 explorer = "/opt/planar-explorer/bin/planar-explorer"
 ```
 
-It may be edited by hand: it holds tables, keys, strings, numbers and comments.
-Multi-line strings are not read. `set` rewrites the one value, and keeps the
-comments and the keys it does not know. To return a setting to its default,
-remove its line. A value that is not allowed stops `planar explorer`.
+It may be edited by hand. It takes a part of TOML, one line at a time:
+`[table]` lines, `key = value` lines and comments. A key is letters, digits,
+`_` and `-`, with dots between parts, and a value is a string on one line, a
+decimal number, `true` or `false`. Anything else, such as an array, an inline
+or quoted table, a multi-line string or a key written twice, is refused with
+the file and the line: nothing is then read from the file or written to it.
+`set` rewrites the one value and keeps the comments and the keys it does not
+know; of two at once, the second waits for the first. A `config.toml` that is a
+link is written where it leads, and a link that leads nowhere is refused. To
+return a setting to its default, remove its line.
+
+A value that is not allowed, or a line that is not read, stops
+`planar explorer`.
 
 ## The documents
 

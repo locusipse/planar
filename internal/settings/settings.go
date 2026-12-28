@@ -12,9 +12,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // FileName is the settings file in Planar's home.
@@ -59,7 +59,7 @@ func find(name string) (setting, error) {
 // check refuses a value the settings file may not hold.
 func (s setting) check(value string) error {
 	info, err := os.Stat(value)
-	if strings.ContainsFunc(value, unicode.IsControl) || !filepath.IsAbs(value) || err != nil ||
+	if strings.ContainsFunc(value, unicode.IsControl) || !utf8.ValidString(value) || !filepath.IsAbs(value) || err != nil ||
 		!info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
 		return fmt.Errorf("%s takes %s, not %q", s.name, s.allowed.Note, value)
 	}
@@ -166,9 +166,6 @@ func (t Settings) Check() (Report, error) {
 	if err != nil {
 		return report, err
 	}
-	for _, name := range f.twice {
-		report.Problems = append(report.Problems, Problem{name, "file", name + " is written more than once"})
-	}
 	for _, s := range all {
 		if e, set := f.entries[s.name]; set {
 			if err := s.check(e.value); err != nil {
@@ -215,14 +212,26 @@ func (t Settings) Prepare(name, value string) (Change, error) {
 	if _, set := t.fromEnv(s); set {
 		c.Overridden = s.env
 	}
-	f, err := load(c.path)
-	if err != nil {
+	// What would stop the write is found now, before anyone is asked.
+	if _, _, err := c.next(); err != nil {
 		return Change{}, err
 	}
-	if slices.Contains(f.twice, name) {
-		return Change{}, errors.New(c.path + " writes " + name + " more than once: mend it by hand")
-	}
 	return c, nil
+}
+
+// next is the file the change writes, which for a link is where it leads, and
+// what it then holds.
+func (c Change) next() (string, []byte, error) {
+	path, err := target(c.path)
+	if err != nil {
+		return "", nil, err
+	}
+	f, err := load(path)
+	if err != nil {
+		return "", nil, err
+	}
+	data, err := f.set(c.Name, quote(c.Value))
+	return path, data, err
 }
 
 // Write writes the change and returns the file.
@@ -230,16 +239,19 @@ func (c Change) Write() (string, error) {
 	if err := os.MkdirAll(filepath.Dir(c.path), 0o700); err != nil {
 		return "", err
 	}
-	// A file that is a link stays one.
-	path := c.path
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real
-	}
-	f, err := load(path)
+	path, err := target(c.path)
 	if err != nil {
 		return "", err
 	}
-	f.set(c.Name, strconv.Quote(c.Value))
+	unlock, err := lock(path)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	path, data, err := c.next()
+	if err != nil {
+		return "", err
+	}
 	mode := fs.FileMode(0o600)
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
@@ -249,7 +261,7 @@ func (c Change) Write() (string, error) {
 		return "", err
 	}
 	defer os.Remove(temporary.Name())
-	_, err = temporary.Write(f.bytes())
+	_, err = temporary.Write(data)
 	err = errors.Join(err, temporary.Chmod(mode), temporary.Sync(), temporary.Close())
 	if err != nil {
 		return "", err
