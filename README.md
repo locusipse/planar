@@ -12,12 +12,12 @@ facts from their sources and reports where they disagree.
 
 ## Status
 
-Status (2026-12-23): Planar is one program, written in Go. The next release,
-0.2.0, is built from it for macOS and Linux on ARM64 and x86-64. It is not
-published yet. The published release is
-[0.1.0-native.11](https://github.com/locusipse/planar/releases/tag/v0.1.0-native.11),
-the earlier executable, for macOS on Apple silicon and Linux on ARM64. Both
-read and write the same ledger.
+Status (2026-12-28): Planar is one program, written in Go. The published
+release is [0.2.0](https://github.com/locusipse/planar/releases/tag/v0.2.0),
+for macOS and Linux on ARM64 and x86-64. The releases up to 0.1.0-native.11
+were an earlier executable over the same ledger;
+[older releases](docs/guides/registry.md#older-releases) says what a ledger
+that 0.2.0 has opened needs before they can read it.
 
 The ledger imports and restores workspace exports, hands authority over between
 ledger homes, scans the repositories you track and keeps facts with drift
@@ -34,15 +34,14 @@ branch. Their last versions are at the tags `planar-plugin-v0.1.0` and
 ## Getting started
 
 Download the file for your host and `SHA256SUMS` from a
-[release](https://github.com/locusipse/planar/releases). The x86-64 files come
-with the next release, 0.2.0; until then, an x86-64 host builds from source.
+[release](https://github.com/locusipse/planar/releases).
 
 | Host | File | Verify the download |
 |---|---|---|
 | macOS on Apple silicon | `planar-aarch64-macos` | `shasum -a 256 planar-aarch64-macos` |
 | Linux on ARM64 | `planar-aarch64-linux-musl` | `sha256sum planar-aarch64-linux-musl` |
-| macOS on x86-64 (from 0.2.0) | `planar-x86_64-macos` | `shasum -a 256 planar-x86_64-macos` |
-| Linux on x86-64 (from 0.2.0) | `planar-x86_64-linux-musl` | `sha256sum planar-x86_64-linux-musl` |
+| macOS on x86-64 | `planar-x86_64-macos` | `shasum -a 256 planar-x86_64-macos` |
+| Linux on x86-64 | `planar-x86_64-linux-musl` | `sha256sum planar-x86_64-linux-musl` |
 
 Compare the output with the entry for that file in `SHA256SUMS`. Once the
 checksum matches, install the file at a persistent path. For example, on macOS
