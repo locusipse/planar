@@ -12,7 +12,7 @@ facts from their sources and reports where they disagree.
 
 ## Status
 
-Status (YYYY-MM-DD): Planar is one program, written in Go. The published
+Status (2026-12-28): Planar is one program, written in Go. The published
 release is [0.2.0](https://github.com/locusipse/planar/releases/tag/v0.2.0),
 for macOS and Linux on ARM64 and x86-64. The releases up to 0.1.0-native.11
 were an earlier executable over the same ledger;

@@ -4,7 +4,7 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
-## v0.2.0 (YYYY-MM-DD)
+## v0.2.0 (2026-12-28)
 
 - `make dist` writes `dist/THIRD-PARTY-NOTICES.txt`, the licences of the
   third-party code in `planar`.
