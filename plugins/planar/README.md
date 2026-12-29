@@ -14,8 +14,6 @@ database, a launcher or a hook.
 | `/planar:handoff` | Reads a home's identity, writes a transfer packet, accepts one |
 | `/planar:history` | Searches work items and events |
 
-The skills arrive one change at a time; `skills/` lists those that exist.
-
 ## Setup
 
 The skills need the Planar CLI and a ledger:

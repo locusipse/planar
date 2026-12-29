@@ -55,7 +55,13 @@ install -m 755 planar-aarch64-macos "$HOME/.local/bin/planar"
 ```
 
 To upgrade, replace the file at the same path. The ledger needs no change, and
-hooks installed by `setup-hooks` keep working.
+hooks installed by `setup-hooks` keep working, except one installed by the
+earlier Python CLI, which records nothing any more. In that repository run
+
+```sh
+git config --unset core.hooksPath
+planar --directory "$(git config planar.ledgerDirectory)" setup-hooks --repo .
+```
 
 A command names its ledger with `--directory DIR`, `--database FILE` or
 `--ledger PATH` (a directory or a database file). `PLANAR_LEDGER` supplies
@@ -139,7 +145,7 @@ project, what projects require of each other, and workspaces that group them.
 Another program or a person tells it; it opens no project's files.
 
 ```sh
-planar project tell game --folder ~/projects/game --repo app=~/src/game
+planar project tell game --folder ~/projects/game --repo app="$HOME/src/game"
 planar which                       # from anywhere inside ~/src/game
 planar project show game           # with the work in flight on it
 planar map                         # all of it on one terminal screen
@@ -147,7 +153,7 @@ planar explorer                    # all of it on a local web page
 ```
 
 The [web page](docs/guides/registry.md#the-web-page) is a separate program,
-`planar-explorer`; everything else works without it.
+[planar-explorer](https://github.com/locusipse/planar-explorer); everything else works without it.
 
 [The home and the registry of projects](docs/guides/registry.md) has the
 commands, the [map](docs/guides/registry.md#the-map) and the JSON contract.
@@ -172,6 +178,7 @@ The repository marketplace, `.claude-plugin/marketplace.json`, points to
 | Document | What it covers |
 |---|---|
 | [The home and the registry](docs/guides/registry.md) | `PLANAR_HOME`, the registry's commands and what programs can rely on |
+| [Settings](docs/guides/settings.md) | `planar config`: what can be set on a machine |
 | [Development commands](docs/guides/development.md) | Building, tests, release files and installing the plugin |
 | [History](docs/history.md) | The original Planar and its archive |
 | [Changelog](CHANGELOG.md) | What changed in each release |
