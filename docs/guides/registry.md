@@ -190,7 +190,9 @@ those of the other registry commands.
 ## The web page
 
 `planar explorer [--port N] [--no-open]` opens a web page over the same map. The
-page is a separate program, `planar-explorer`, which needs Node.js 22 or later.
+page is a separate program,
+[planar-explorer](https://github.com/locusipse/planar-explorer), which needs
+Node.js 22 or later when built from source; its release archives bring their own.
 `planar explorer` runs it in the foreground with the options given and exits
 with its code; Ctrl-C ends it. The command becomes the program, so signals and
 the terminal are the program's.
