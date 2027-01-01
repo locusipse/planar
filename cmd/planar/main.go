@@ -21,7 +21,7 @@ import (
 )
 
 // version is the release this program belongs to.
-const version = "0.2.0"
+const version = "0.2.1"
 
 func main() {
 	startUmask = syscall.Umask(0o077)

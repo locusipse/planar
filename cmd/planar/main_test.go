@@ -118,7 +118,7 @@ func TestExitCodesAndText(t *testing.T) {
 		code           int
 		stdout, stderr string
 	}{
-		{[]string{"--version"}, 0, "planar 0.2.0\n", ""},
+		{[]string{"--version"}, 0, "planar 0.2.1\n", ""},
 		{[]string{"list", "--directory", dir, "--database", dir}, 2, "", "error: flag group violation: ledger (mutually_exclusive) [--directory, --database] [in: planar list]\n"},
 		// With no ledger named and no environment, there is no home to use.
 		{[]string{"list"}, 1, "", "error: planar: InvalidPlanarHome\n"},
