@@ -4,6 +4,8 @@ What changed in each release of Planar, newest first.
 
 ## Unreleased
 
+- `planar --version` prints 0.2.1. No command changes since v0.2.0.
+
 ## v0.2.0 (2026-12-28)
 
 - `make dist` writes `dist/THIRD-PARTY-NOTICES.txt`, the licences of the

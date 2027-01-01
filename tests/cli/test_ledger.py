@@ -550,7 +550,7 @@ class LedgerTest(unittest.TestCase):
     def test_version_and_help(self):
         """Version and generated help."""
         version = subprocess.run([BINARY, "--version"], capture_output=True, text=True)
-        self.assertEqual((version.returncode, version.stdout), (0, "planar 0.2.0\n"))
+        self.assertEqual((version.returncode, version.stdout), (0, "planar 0.2.1\n"))
         root = subprocess.run([BINARY, "--help"], capture_output=True, text=True)
         self.assertEqual(root.returncode, 0)
         for name in ("orient", "claim", "transfer"):
